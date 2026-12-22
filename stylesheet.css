@@ -1,0 +1,11 @@
+.laptop-gestures-panel {
+    background-color: rgba(36, 36, 40, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 10px;
+    color: #ffffff;
+}
+.laptop-gestures-button { border-radius: 12px; padding: 8px 12px; }
+.laptop-gestures-button:hover, .laptop-gestures-button:focus { background-color: rgba(255, 255, 255, 0.12); }
+.laptop-gestures-item { spacing: 12px; }
+.laptop-gestures-line { height: 1px; margin: 8px 6px; background-color: rgba(255, 255, 255, 0.14); }

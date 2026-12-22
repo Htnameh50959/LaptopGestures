@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.laptop-gestures" path="/org/gnome/shell/extensions/laptop-gestures/">
+    <key name="bindings" type="a{ss}">
+      <default>{}</default>
+      <summary>Actions you changed: event ID to action. Everything else uses its default.</summary>
+    </key>
+    <key name="edge-size" type="d">
+      <range min="3" max="15"/>
+      <default>7</default>
+      <summary>How wide the touchpad's edges are, in millimetres</summary>
+    </key>
+    <key name="swipe-distance" type="i">
+      <range min="15" max="150"/>
+      <default>40</default>
+      <summary>How far a three- or four-finger swipe must go</summary>
+    </key>
+    <key name="corner-delay" type="i">
+      <range min="0" max="2000"/>
+      <default>250</default>
+      <summary>How long the pointer must stay in a corner, in milliseconds</summary>
+    </key>
+  </schema>
+</schemalist>

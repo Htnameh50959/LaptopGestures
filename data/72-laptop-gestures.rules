@@ -1,0 +1,3 @@
+# Lets whoever is logged in at this computer read its touchpad (not the keyboard).
+# Installed by Laptop Gestures; remove it with setup-touchpad.sh --remove
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"
