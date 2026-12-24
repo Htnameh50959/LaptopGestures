@@ -114,11 +114,11 @@ export function atEdge(m, x, y) {
 
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
-/** The event ID for a corner with the keys held: C01–C04, Ctrl C05–C08, Shift C09, Alt C10. */
+/** The event ID for a touchpad corner with the keys held: T01–T04, Ctrl T05–T08, Shift T09, Alt T10. */
 export function cornerId(corner, {ctrl = false, shift = false, alt = false} = {}) {
     if (shift)
-        return 'C09';
+        return 'T09';
     if (alt)
-        return 'C10';
-    return `C${String(CORNERS.indexOf(corner) + (ctrl ? 5 : 1)).padStart(2, '0')}`;
+        return 'T10';
+    return `T${String(CORNERS.indexOf(corner) + (ctrl ? 5 : 1)).padStart(2, '0')}`;
 }

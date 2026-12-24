@@ -7,8 +7,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {actionFor} from './catalog.js';
+import {ROWS, actionFor} from './catalog.js';
 import {Actions} from './actions.js';
+import {PhoneGestures} from './phone.js';
 import {Shake, Swipe, WORKSPACE_STRIDE, atEdge, cornerAt, cornerId} from './recognise.js';
 
 // Takes every three- and four-finger gesture for itself, so only one of us can have them
@@ -20,6 +21,8 @@ const FINGER_NAMES = {
     4: {up: 'G19', down: 'G20', left: 'G21', right: 'G22'},
 };
 const FROM_EDGE = ['E01', 'E03', 'E05', 'E07'];
+const TOUCHPAD_CORNERS = ['T01', 'T02', 'T03', 'T04'];
+const BOTTOM_TAPS = ['S09', 'S10', 'S11'];
 const {BEGIN, UPDATE, END, CANCEL} = Clutter.TouchpadGesturePhase;
 
 export default class LaptopGestures extends Extension {
@@ -48,7 +51,7 @@ export default class LaptopGestures extends Extension {
         global.stage.connectObject('captured-event::touchpad',
             (_actor, event) => this._onTouchpad(event), this);
 
-        // One hot corner is enough: GNOME's own top-left one gives way to C01
+        // Corners belong to the touchpad here, so GNOME's own top-left screen corner is off too
         this._injections = new InjectionManager();
         this._injections.overrideMethod(Main.layoutManager.constructor.prototype, '_updateHotCorners',
             () => function () {
@@ -66,9 +69,12 @@ export default class LaptopGestures extends Extension {
 
         this._failures = 0;
         this._startHelper();
+        this._phone = new PhoneGestures(this);
     }
 
     disable() {
+        this._phone.destroy();
+        this._phone = null;
         this._stopHelper();
         this._dropWindow();
         this._watch.remove();
@@ -244,15 +250,19 @@ export default class LaptopGestures extends Extension {
         if (fingers === 4 && sideways && this._keepsGoing())
             return Clutter.EVENT_STOP;          // it was turned back on purpose
         const id = FINGER_NAMES[fingers]?.[direction];
-        if (!id)
-            return Clutter.EVENT_STOP;
+        if (id)
+            this._fireSwipe(id, direction);
+        return Clutter.EVENT_STOP;
+    }
+
+    /** Up and down mean something else while the overview is open. */
+    _fireSwipe(id, direction) {
         if (Main.overview.visible && direction === 'down')
             Main.overview.hide();
         else if (Main.overview.visible && direction === 'up' && this._action(id) === 'overview')
             this._actions.showApps();
         else
             this._fire(id);
-        return Clutter.EVENT_STOP;
     }
 
     _keepsGoing() {
@@ -337,19 +347,53 @@ export default class LaptopGestures extends Extension {
             Clutter.ModifierType.BUTTON3_MASK;
         if (!corner || global.get_pointer()[2] & buttons)
             return;
-        this._timer('corner', this._cornerDelay, () => this.onCorner(corner));
+        this._timer('corner', this._cornerDelay, () => this._fire('M03'));
     }
 
+    /** A tap in a corner of the touchpad. The helper can't see the keyboard, so the keys are read here. */
     onCorner(corner) {
-        if (Main.layoutManager.currentMonitor?.inFullscreen && !Main.overview.visible)
-            return;
         const held = global.get_pointer()[2];
         const down = mask => !!(held & mask);
         this._fire(cornerId(corner, {
             ctrl: down(Clutter.ModifierType.CONTROL_MASK),
             shift: down(Clutter.ModifierType.SHIFT_MASK),
             alt: down(Clutter.ModifierType.MOD1_MASK),
-        }));
+        }), corner);
+    }
+
+    // ----------------------------------------------------------- the phone
+
+    actionOf(id) {
+        return this._action(id);
+    }
+
+    /** Touchpad gestures that are set to something; 'steps' when a long four-finger swipe passes several workspaces. */
+    activeIds() {
+        const ids = ROWS.filter(r => (r.how === 'touchpad' || r.how === 'gesture') &&
+            this._action(r.id) !== 'off').map(r => r.id);
+        return this._keepsGoing() ? [...ids, 'steps'] : ids;
+    }
+
+    onPhone(id, detail = null) {
+        const swipe = Object.values(FINGER_NAMES).flatMap(Object.entries).find(([, name]) => name === id);
+        if (swipe)
+            this._fireSwipe(id, swipe[0]);
+        else if (id.startsWith('T') || BOTTOM_TAPS.includes(id))    // the phone has already counted in its own Ctrl, Shift and Alt
+            this._fire(id, detail);
+        else
+            this.onHelper(id, detail);
+    }
+
+    onPhoneDrag(phase, dx, dy) {
+        if (phase === 'begin') {
+            this._dropWindow();
+            if (this._action('G16') !== 'off')
+                this._dragged = this._grabWindow();
+        } else if (phase === 'move' && this._dragged) {
+            this._moveWindow(dx, dy);
+        } else if (phase === 'end') {
+            this._dropWindow();
+        }
     }
 
     // ----------------------------------------------------------- the helper
@@ -413,6 +457,15 @@ export default class LaptopGestures extends Extension {
         }
         if (id === 'five') {                    // not the four-finger gesture it looked like
             this._pinch = this._swipe = this._hold = null;
+            return;
+        }
+        if (BOTTOM_TAPS.includes(id)) {
+            this.lastFired = id;
+            this._actions.runTap(this._action(id));
+            return;
+        }
+        if (TOUCHPAD_CORNERS.includes(id)) {
+            this.onCorner(detail);
             return;
         }
         if (FROM_EDGE.includes(id) && this._action('E13') !== 'off') {

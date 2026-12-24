@@ -6,24 +6,36 @@
 //       'native'    GNOME or the app in front already does this; nothing to assign
 // def:  the action when you haven't chosen one ('off' = does nothing)
 // hint: the action from the original list, for rows that start off
+//
+// sides: how the settings window divides a page; rows left out go under `rest`
 
 const row = (id, event, how, def, note = '', hint = '') => ({id, event, how, def, note, hint});
 
 export const GROUPS = [
-    {title: 'Slides', about: 'Slide one finger along an edge of the touchpad, or tap the bottom edge.', rows: [
+    {title: 'Slides', about: 'Slide one finger along an edge of the touchpad, or tap the bottom edge.', sides: [
+        ['Left', ['S03', 'S04']],
+        ['Right', ['S01', 'S02']],
+        ['Top', ['S05', 'S06']],
+        ['Bottom', ['S07', 'S08', 'S09', 'S10', 'S11']],
+    ], rows: [
         row('S01', 'Right edge, slide up', 'touchpad', 'volume-up', 'Keeps going as you slide'),
         row('S02', 'Right edge, slide down', 'touchpad', 'volume-down', 'Keeps going as you slide'),
         row('S03', 'Left edge, slide up', 'touchpad', 'brightness-up', 'Keeps going as you slide'),
         row('S04', 'Left edge, slide down', 'touchpad', 'brightness-down', 'Keeps going as you slide'),
         row('S05', 'Top edge, slide right', 'touchpad', 'keyboard-light-up', 'Keeps going as you slide'),
         row('S06', 'Top edge, slide left', 'touchpad', 'keyboard-light-down', 'Keeps going as you slide'),
-        row('S07', 'Bottom edge, swipe right', 'touchpad', 'media-next', 'One track per swipe'),
-        row('S08', 'Bottom edge, swipe left', 'touchpad', 'media-previous', 'One track per swipe'),
-        row('S09', 'Bottom edge, tap left third', 'touchpad', 'media-previous', 'Also clicks what the pointer is on, like any tap'),
-        row('S10', 'Bottom edge, tap middle third', 'touchpad', 'media-play', 'Also clicks what the pointer is on, like any tap'),
-        row('S11', 'Bottom edge, tap right third', 'touchpad', 'media-next', 'Also clicks what the pointer is on, like any tap'),
+        row('S07', 'Bottom edge, swipe right', 'touchpad', 'media-next', 'One track per swipe, or a few seconds in a single video'),
+        row('S08', 'Bottom edge, swipe left', 'touchpad', 'media-previous', 'One track per swipe, or a few seconds in a single video'),
+        row('S09', 'Bottom edge, tap left third', 'touchpad', 'media-previous', 'Also clicks what the pointer is on; a video still ends up right'),
+        row('S10', 'Bottom edge, tap middle third', 'touchpad', 'media-play', 'Also clicks what the pointer is on; a video still ends up right'),
+        row('S11', 'Bottom edge, tap right third', 'touchpad', 'media-next', 'Also clicks what the pointer is on; a video still ends up right'),
     ]},
-    {title: 'Edges', about: 'Edges of the touchpad itself, not of the screen.', rows: [
+    {title: 'Edges', about: 'Edges of the touchpad itself, not of the screen.', rest: 'Any edge', sides: [
+        ['Left', ['E01', 'E02', 'E09']],
+        ['Right', ['E03', 'E04', 'E10']],
+        ['Top', ['E05', 'E06', 'E11']],
+        ['Bottom', ['E07', 'E08', 'E12']],
+    ], rows: [
         row('E01', 'Swipe from left edge', 'touchpad', 'back'),
         row('E02', 'Swipe to left edge', 'touchpad', 'off', 'Off at first: quick pointer moves look the same', 'forward'),
         row('E03', 'Swipe from right edge', 'touchpad', 'forward'),
@@ -40,19 +52,29 @@ export const GROUPS = [
         row('E14', 'Edge swipe and hold', 'touchpad', 'off', 'Off at first: pointing and then resting looks the same', 'panel'),
         row('E15', 'Edge-to-edge swipe', 'touchpad', 'switch-app', 'From one edge right across to the opposite one'),
     ]},
-    {title: 'Corners', about: 'Push the pointer into a corner of the screen. Not used while an app is full screen.', rows: [
-        row('C01', 'Top-left', 'pointer', 'overview'),
-        row('C02', 'Top-right', 'pointer', 'quick-note'),
-        row('C03', 'Bottom-left', 'pointer', 'screensaver'),
-        row('C04', 'Bottom-right', 'pointer', 'show-desktop'),
-        row('C05', 'Top-left + Ctrl', 'pointer', 'app-windows', 'Hold Ctrl'),
-        row('C06', 'Top-right + Ctrl', 'pointer', 'notifications', 'Hold Ctrl'),
-        row('C07', 'Bottom-left + Ctrl', 'pointer', 'lock', 'Hold Ctrl'),
-        row('C08', 'Bottom-right + Ctrl', 'pointer', 'display-sleep', 'Hold Ctrl'),
-        row('C09', 'Any corner + Shift', 'pointer', 'app:org.gnome.Nautilus.desktop', 'Hold Shift'),
-        row('C10', 'Any corner + Alt', 'pointer', 'key:Print', 'Hold Alt'),
+    {title: 'Corners', about: 'Tap a corner of the touchpad with one finger. A quick tap also clicks what the pointer is on; rest for a third of a second and it does not.', rest: 'Any corner', sides: [
+        ['Top left', ['T01', 'T05']],
+        ['Top right', ['T02', 'T06']],
+        ['Bottom left', ['T03', 'T07']],
+        ['Bottom right', ['T04', 'T08']],
+    ], rows: [
+        row('T01', 'Top-left', 'touchpad', 'overview'),
+        row('T02', 'Top-right', 'touchpad', 'quick-note'),
+        row('T03', 'Bottom-left', 'touchpad', 'screensaver'),
+        row('T04', 'Bottom-right', 'touchpad', 'show-desktop'),
+        row('T05', 'Top-left + Ctrl', 'touchpad', 'app-windows', 'Hold Ctrl and tap'),
+        row('T06', 'Top-right + Ctrl', 'touchpad', 'notifications', 'Hold Ctrl and tap'),
+        row('T07', 'Bottom-left + Ctrl', 'touchpad', 'lock', 'Hold Ctrl and tap'),
+        row('T08', 'Bottom-right + Ctrl', 'touchpad', 'display-sleep', 'Hold Ctrl and tap'),
+        row('T09', 'Any corner + Shift', 'touchpad', 'app:org.gnome.Nautilus.desktop', 'Hold Shift and tap'),
+        row('T10', 'Any corner + Alt', 'touchpad', 'key:Print', 'Hold Alt and tap'),
     ]},
-    {title: 'Multi-touch', about: '', rows: [
+    {title: 'Multi-touch', about: '', rest: 'Other', sides: [
+        ['Left', ['G14', 'G21']],
+        ['Right', ['G15', 'G22']],
+        ['Top', ['G12', 'G19']],
+        ['Bottom', ['G13', 'G20']],
+    ], rows: [
         row('G01', 'One-finger tap', 'native', 'Select'),
         row('G02', 'One-finger double tap', 'native', 'Double-click'),
         row('G03', 'One-finger drag', 'native', 'Drag: tap, then touch again and move'),
@@ -91,7 +113,7 @@ export const GROUPS = [
     {title: 'Pointer', about: '', rows: [
         row('M01', 'Pointer enters screen edge', 'pointer', 'off', 'Noticed, but has no action of its own'),
         row('M02', 'Pointer leaves screen edge', 'pointer', 'off', 'Noticed, but has no action of its own'),
-        row('M03', 'Pointer enters corner', 'native', 'Runs the Corners actions'),
+        row('M03', 'Pointer enters screen corner', 'pointer', 'off', 'Noticed, but has no action of its own'),
         row('M04', 'Pointer movement', 'native', 'Moves the pointer'),
         row('M05', 'Fast pointer movement', 'native', 'Pointer acceleration'),
         row('M06', 'Slow pointer movement', 'native', 'Pointer acceleration'),
@@ -124,9 +146,9 @@ export const ACTIONS = [
     ['brightness-down', 'Screen dimmer'],
     ['keyboard-light-up', 'Keyboard light up'],
     ['keyboard-light-down', 'Keyboard light down'],
-    ['media-previous', 'Previous track'],
+    ['media-previous', 'Previous track, or back a few seconds'],
     ['media-play', 'Play or pause'],
-    ['media-next', 'Next track'],
+    ['media-next', 'Next track, or forward a few seconds'],
     ['back', 'Go back'],
     ['forward', 'Go forward'],
     ['overview', 'Overview'],

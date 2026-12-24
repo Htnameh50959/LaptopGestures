@@ -1,7 +1,7 @@
 {
   "uuid": "laptop-gestures@hemanth",
   "name": "Laptop Gestures",
-  "description": "Touchpad edges, screen corners, multi-touch, long press and pointer gestures, each with an action you choose.",
+  "description": "Touchpad edges and corners, multi-touch, long press and pointer gestures, each with an action you choose.",
   "shell-version": ["46"],
   "settings-schema": "org.gnome.shell.extensions.laptop-gestures",
   "version-name": "1.0"

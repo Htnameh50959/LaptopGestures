@@ -12,6 +12,7 @@ import {Ripples} from 'resource:///org/gnome/shell/ui/ripples.js';
 import {Workspace} from 'resource:///org/gnome/shell/ui/workspace.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {afterClick, jumpInstead} from './media.js';
 import {QuickPanel} from './panel.js';
 
 const TERMINAL = /term|konsole|kitty|alacritty|ptyxis|tilix|kgx/i;
@@ -31,6 +32,8 @@ export function parseShortcut(text) {
     keys.push(Clutter[`KEY_${rest}`]);
     return keys.every(k => typeof k === 'number') ? keys : null;
 }
+
+const CLICK_MS = 500;
 
 // The same keys a keyboard has for these, so GNOME shows its usual level pop-ups
 const MEDIA_KEYS = {
@@ -88,10 +91,38 @@ export class Actions {
         this._timers.add(id);
     }
 
+    /** An action from a tap on the touchpad, which GNOME turns into a click as well. */
+    async runTap(action) {
+        if (!['media-play', 'media-next', 'media-previous'].includes(action)) {
+            this.run(action);
+            return;
+        }
+        const toggle = action === 'media-play';
+        let settle = null;
+        try {
+            settle = await afterClick(toggle);
+        } catch (error) {
+            console.warn(`Laptop Gestures: could not ask the media player: ${error.message}`);
+        }
+        if (!this._keyboard)                    // turned off meanwhile
+            return;
+        if (!toggle || !settle)
+            this.run(action);
+        if (settle) {
+            // The click is over about 0.2 s after the tap, and the page needs a moment to say so
+            this._later(CLICK_MS, () => settle().catch(error =>
+                console.warn(`Laptop Gestures: could not ask the media player: ${error.message}`)));
+        }
+    }
+
     /** `detail`: which edge it came from, or 'in' / 'out' for a pinch. */
     run(action, detail = null) {
         if (!action || action === 'off')
             return;
+        if (action === 'media-next' || action === 'media-previous') {
+            this._skip(action);
+            return;
+        }
         if (MEDIA_KEYS[action]) {
             this._press([MEDIA_KEYS[action]]);
             return;
@@ -108,6 +139,17 @@ export class Actions {
         } catch (error) {
             console.error(`Laptop Gestures: ${action} failed`, error);
         }
+    }
+
+    async _skip(action) {
+        let jumped = false;
+        try {
+            jumped = await jumpInstead(action === 'media-next');
+        } catch (error) {
+            console.warn(`Laptop Gestures: could not ask the media player: ${error.message}`);
+        }
+        if (!jumped && this._keyboard)          // it may have been turned off meanwhile
+            this._press([MEDIA_KEYS[action]]);
     }
 
     // ---- keys and clicks

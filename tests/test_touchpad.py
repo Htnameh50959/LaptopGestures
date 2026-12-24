@@ -106,6 +106,32 @@ class Slides(unittest.TestCase):
         self.assertEqual(two, [])                                      # scrolling
 
 
+class Corners(unittest.TestCase):
+    AT = {"T01": (5, 5), "T02": (108, 5), "T03": (5, 73), "T04": (108, 73)}
+
+    def test_taps(self):
+        for name, (x, y) in self.AT.items():
+            for took in (.08, .35):
+                self.assertEqual(play([(0, x, y), (took, x + .3, y)]), [name])
+
+    def test_beside_a_corner(self):
+        self.assertEqual(play([(0, 13, 75), (.1, 13, 75)]), ["S09"])
+        self.assertEqual(play([(0, 100, 75), (.1, 100, 75)]), ["S11"])
+        self.assertEqual(play([(0, 5, 14), (.1, 5, 14)]), [])
+        self.assertEqual(play([(0, 14, 5), (.1, 14, 5)]), [])
+
+    def test_slides_may_start_there(self):
+        self.assertEqual(set(play(line(110, 74, 110, 30, .6))), {"S01"})
+        self.assertEqual(set(play(line(4, 4, 4, 50, .6))), {"S04"})
+        self.assertEqual(play(line(4, 75, 50, 75, .3)), ["S07"])
+
+    def test_not_corner_taps(self):
+        for x, y in self.AT.values():
+            self.assertEqual(play([(0, x, y), (3, x, y)]), [])                   # a resting palm
+            self.assertEqual(play([(0, x, y), (.1, x, y)], [(0, 55, 40), (.1, 55, 40)]), [])
+            self.assertEqual(play([(0, x, y), (.3, x, y)], button=[(.05, True), (.2, False)]), [])
+
+
 class TapsAndPresses(unittest.TestCase):
     def test_taps(self):
         three = [[(0, 30 + 15 * n, 40), (.12, 30 + 15 * n, 40)] for n in range(3)]

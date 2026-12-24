@@ -1,5 +1,5 @@
 // gjs -m tests/test_logic.js
-import {ACTIONS, ROWS, actionFor} from '../catalog.js';
+import {ACTIONS, GROUPS, ROWS, actionFor} from '../catalog.js';
 import {Shake, Swipe, WORKSPACE_STRIDE, cornerAt, cornerId} from '../recognise.js';
 import System from 'system';
 
@@ -24,6 +24,13 @@ for (const r of ROWS.filter(x => x.how !== 'native')) {
     const name = r.def.replace(/^(key|app|cmd):.*/, '$1:');
     is(`${r.id} has a real action`, known.has(name) || name === 'move-window', true);
     is(`${r.id} has a real hint`, !r.hint || known.has(r.hint), true);
+}
+for (const g of GROUPS.filter(x => x.sides)) {
+    const ids = g.sides.flatMap(([, list]) => list);
+    const yours = g.rows.filter(r => r.how !== 'native').map(r => r.id);
+    is(`${g.title}: no row on two sides`, new Set(ids).size, ids.length);
+    is(`${g.title}: sides hold its own rows`, ids.filter(id => !yours.includes(id)), []);
+    is(`${g.title}: leftovers have a heading`, ids.length === yours.length || !!g.rest, true);
 }
 is('default', actionFor('E01'), 'back');
 is('chosen', actionFor('E01', {E01: 'off'}), 'off');
@@ -78,10 +85,10 @@ is('trembling is no shake', hits, 0);
 const m = {x: 0, y: 0, width: 1920, height: 1080};
 is('corner', cornerAt(m, 1919, 1079), 'bottom-right');
 is('edge is no corner', cornerAt(m, 0, 500), null);
-is('C03', cornerId('bottom-left'), 'C03');
-is('C08', cornerId('bottom-right', {ctrl: true}), 'C08');
-is('C09', cornerId('top-left', {shift: true}), 'C09');
-is('C10', cornerId('top-left', {alt: true}), 'C10');
+is('T03', cornerId('bottom-left'), 'T03');
+is('T08', cornerId('bottom-right', {ctrl: true}), 'T08');
+is('T09', cornerId('top-left', {shift: true}), 'T09');
+is('T10', cornerId('top-left', {alt: true}), 'T10');
 
 print(failed ? `${failed} failed` : 'all passed');
 System.exit(failed ? 1 : 0);

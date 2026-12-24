@@ -1,6 +1,6 @@
 # Laptop Gestures
 
-A GNOME Shell extension that gives the touchpad's edges, the screen's corners, multi-touch
+A GNOME Shell extension that gives the touchpad's edges and corners, multi-touch
 gestures, long presses and pointer movements an action each. Slide along the touchpad's edges for
 volume, brightness, keyboard light and media. You can change every one of them.
 
@@ -12,7 +12,7 @@ Made for GNOME 46 on Wayland.
 ./install.sh
 ```
 
-For gestures at the touchpad's edges, four-finger taps, the five-finger pinch and long presses,
+For gestures at the touchpad's edges and corners, four-finger taps, the five-finger pinch and long presses,
 also run this once:
 
 ```bash
@@ -41,6 +41,11 @@ gnome-extensions prefs laptop-gestures@hemanth
 
 Each gesture can do any of the built-in actions, press a shortcut, open an app or run a command.
 
+## From the phone
+
+PhoneLink's **Remote control → Touchpad** on the phone has these gestures too. The phone sends only which gesture it
+saw; what it does comes from the settings here.
+
 ## Every gesture
 
 <!-- table -->
@@ -56,11 +61,11 @@ Slide one finger along an edge of the touchpad, or tap the bottom edge.
 | S04 | Left edge, slide down | Screen dimmer | Keeps going as you slide |
 | S05 | Top edge, slide right | Keyboard light up | Keeps going as you slide |
 | S06 | Top edge, slide left | Keyboard light down | Keeps going as you slide |
-| S07 | Bottom edge, swipe right | Next track | One track per swipe |
-| S08 | Bottom edge, swipe left | Previous track | One track per swipe |
-| S09 | Bottom edge, tap left third | Previous track | Also clicks what the pointer is on, like any tap |
-| S10 | Bottom edge, tap middle third | Play or pause | Also clicks what the pointer is on, like any tap |
-| S11 | Bottom edge, tap right third | Next track | Also clicks what the pointer is on, like any tap |
+| S07 | Bottom edge, swipe right | Next track, or forward a few seconds | One track per swipe, or a few seconds in a single video |
+| S08 | Bottom edge, swipe left | Previous track, or back a few seconds | One track per swipe, or a few seconds in a single video |
+| S09 | Bottom edge, tap left third | Previous track, or back a few seconds | Also clicks what the pointer is on; a video still ends up right |
+| S10 | Bottom edge, tap middle third | Play or pause | Also clicks what the pointer is on; a video still ends up right |
+| S11 | Bottom edge, tap right third | Next track, or forward a few seconds | Also clicks what the pointer is on; a video still ends up right |
 
 ### Edges
 
@@ -86,20 +91,20 @@ Edges of the touchpad itself, not of the screen.
 
 ### Corners
 
-Push the pointer into a corner of the screen. Not used while an app is full screen.
+Tap a corner of the touchpad with one finger. A quick tap also clicks what the pointer is on; rest for a third of a second and it does not.
 
 | ID | Event | What it does | Notes |
 |---|---|---|---|
-| C01 | Top-left | Overview |  |
-| C02 | Top-right | Quick note |  |
-| C03 | Bottom-left | Blank with lock-screen clock |  |
-| C04 | Bottom-right | Show desktop |  |
-| C05 | Top-left + Ctrl | This app's windows | Hold Ctrl |
-| C06 | Top-right + Ctrl | Notifications | Hold Ctrl |
-| C07 | Bottom-left + Ctrl | Lock screen | Hold Ctrl |
-| C08 | Bottom-right + Ctrl | Turn the display off | Hold Ctrl |
-| C09 | Any corner + Shift | Open Files | Hold Shift |
-| C10 | Any corner + Alt | Screenshot | Hold Alt |
+| T01 | Top-left | Overview |  |
+| T02 | Top-right | Quick note |  |
+| T03 | Bottom-left | Blank with lock-screen clock |  |
+| T04 | Bottom-right | Show desktop |  |
+| T05 | Top-left + Ctrl | This app's windows | Hold Ctrl and tap |
+| T06 | Top-right + Ctrl | Notifications | Hold Ctrl and tap |
+| T07 | Bottom-left + Ctrl | Lock screen | Hold Ctrl and tap |
+| T08 | Bottom-right + Ctrl | Turn the display off | Hold Ctrl and tap |
+| T09 | Any corner + Shift | Open Files | Hold Shift and tap |
+| T10 | Any corner + Alt | Screenshot | Hold Alt and tap |
 
 ### Multi-touch
 
@@ -151,7 +156,7 @@ This touchpad has no pressure sensor, so a long press of the button stands in fo
 |---|---|---|---|
 | M01 | Pointer enters screen edge | **Off** | Noticed, but has no action of its own |
 | M02 | Pointer leaves screen edge | **Off** | Noticed, but has no action of its own |
-| M03 | Pointer enters corner | Runs the Corners actions | Built into GNOME or the app |
+| M03 | Pointer enters screen corner | **Off** | Noticed, but has no action of its own |
 | M04 | Pointer movement | Moves the pointer | Built into GNOME or the app |
 | M05 | Fast pointer movement | Pointer acceleration | Built into GNOME or the app |
 | M06 | Slow pointer movement | Pointer acceleration | Built into GNOME or the app |

@@ -7,7 +7,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 
 import {ACTIONS, GROUPS} from './catalog.js';
 
-const ICONS = ['audio-volume-high-symbolic', 'input-touchpad-symbolic', 'view-fullscreen-symbolic', 'input-touchpad-symbolic',
+const ICONS = ['audio-volume-high-symbolic', 'input-touchpad-symbolic', 'input-touchpad-symbolic', 'input-touchpad-symbolic',
     'input-mouse-symbolic', 'find-location-symbolic', 'preferences-other-symbolic'];
 const HINTS = {
     'key:': 'Shortcut, such as <Ctrl><Alt>t',
@@ -29,7 +29,7 @@ export default class LaptopGesturesPreferences extends ExtensionPreferences {
     _general() {
         const page = new Adw.PreferencesPage({title: 'General', icon_name: 'emblem-system-symbolic'});
         const status = new Adw.PreferencesGroup({title: 'Status'});
-        const access = new Adw.ActionRow({title: 'Touchpad edges', subtitle: 'Checking…'});
+        const access = new Adw.ActionRow({title: 'Touchpad edges and corners', subtitle: 'Checking…'});
         status.add(access);
         const helper = this.dir.get_child('helper').get_child('touchpad.py').get_path();
         const check = Gio.Subprocess.new(['/usr/bin/python3', '-I', helper, '--check'],
@@ -61,7 +61,7 @@ export default class LaptopGesturesPreferences extends ExtensionPreferences {
         for (const [key, title, subtitle, lower, upper, step] of [
             ['edge-size', 'Edge width', 'Millimetres for holds; swipes must start in the outer half', 3, 15, 1],
             ['swipe-distance', 'Swipe distance', 'How far three- and four-finger swipes must go', 15, 150, 5],
-            ['corner-delay', 'Corner delay', 'Milliseconds in a corner before it acts', 0, 2000, 50],
+            ['corner-delay', 'Screen corner delay', 'Milliseconds the pointer must stay in a screen corner', 0, 2000, 50],
         ]) {
             const row = new Adw.SpinRow({title, subtitle,
                 adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, page_increment: step * 2})});
@@ -81,24 +81,28 @@ export default class LaptopGesturesPreferences extends ExtensionPreferences {
     }
 
     _page(group, icon_name) {
-        const page = new Adw.PreferencesPage({title: group.title, icon_name});
-        const yours = new Adw.PreferencesGroup({title: group.title, description: esc(group.about)});
-        const theirs = new Adw.PreferencesGroup({title: 'Already part of GNOME',
-            description: 'These work without this extension, so there is nothing to choose.'});
-        let [some, others] = [false, false];
-        for (const row of group.rows) {
-            if (row.how === 'native') {
-                theirs.add(new Adw.ActionRow({title: esc(row.event), subtitle: esc(row.def)}));
-                others = true;
-            } else {
-                this._row(row).forEach(r => yours.add(r));
-                some = true;
-            }
+        const page = new Adw.PreferencesPage({title: group.title, icon_name, description: group.about});
+        const sides = group.sides ?? [];
+        const placed = new Set(sides.flatMap(([, ids]) => ids));
+        const yours = group.rows.filter(r => r.how !== 'native');
+        const theirs = group.rows.filter(r => r.how === 'native');
+        for (const [title, rows] of [
+            ...sides.map(([side, ids]) => [side, yours.filter(r => ids.includes(r.id))]),
+            [group.rest ?? group.title, yours.filter(r => !placed.has(r.id))],
+        ]) {
+            if (!rows.length)
+                continue;
+            const section = new Adw.PreferencesGroup({title});
+            rows.forEach(row => this._row(row).forEach(r => section.add(r)));
+            page.add(section);
         }
-        if (some)
-            page.add(yours);
-        if (others)
-            page.add(theirs);
+        if (theirs.length) {
+            const section = new Adw.PreferencesGroup({title: 'Already part of GNOME',
+                description: 'These work without this extension, so there is nothing to choose.'});
+            theirs.forEach(({event, def}) =>
+                section.add(new Adw.ActionRow({title: esc(event), subtitle: esc(def)})));
+            page.add(section);
+        }
         return page;
     }
 

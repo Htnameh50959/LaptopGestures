@@ -34,6 +34,8 @@ SLIDE = {("right", "up"): "S01", ("right", "down"): "S02", ("left", "up"): "S03"
          ("top", "right"): "S05", ("top", "left"): "S06", ("bottom", "right"): "S07", ("bottom", "left"): "S08"}
 THIRDS = ("S09", "S10", "S11")
 SLIDE_START, SLIDE_STEP, SKIP = 8, 4, 20      # mm: before the first step, between steps, to skip a track
+CORNERS = {("top", "left"): "T01", ("top", "right"): "T02", ("bottom", "left"): "T03", ("bottom", "right"): "T04"}
+CORNER_EXTRA = 3      # mm: a corner is a little wider than the edges, or a fingertip would miss it
 HOLD = {"left": "E09", "right": "E10", "top": "E11", "bottom": "E12"}
 
 
@@ -85,6 +87,10 @@ class Recogniser:
         e = e or self.edge
         return [name for name, near in (("left", x < e), ("right", x > self.w - e),
                                         ("top", y < e), ("bottom", y > self.h - e)) if near]
+
+    def corner(self, x, y):
+        near = self.edges(x, y, self.edge + CORNER_EXTRA)
+        return next((c for c in CORNERS if set(c) <= set(near)), None)
 
     @staticmethod
     def _in(edge, t):
@@ -253,6 +259,11 @@ class Recogniser:
         t = self.all[0]
         ended = self.edges(t.x, t.y)
         started = self.edges(t.x0, t.y0)
+        corner = self.corner(t.x0, t.y0)
+        # Decided on lifting, so slides and swipes may start in a corner. After about
+        # 0.2 s it's no longer a tap to GNOME, so a slightly longer touch doesn't click.
+        if corner and t.moved < 2 and took <= 0.5:
+            return [(CORNERS[corner], "-".join(corner))]
         if "bottom" in started and t.moved < 2 and took <= 0.25:
             return [THIRDS[min(2, int(3 * t.x0 / self.w))]]
         if started and t.moved < 2 and 0.8 <= took <= 2:

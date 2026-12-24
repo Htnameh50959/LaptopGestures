@@ -257,9 +257,63 @@ attempt('media keys', () => {
             global.keys[id] = k; }
         global.display.connect('accelerator-activated', (_d, id) => global.heard.push(global.keys[id])); true`);
     for (let i = 1; i <= 11; i++)
-        helper(`S${String(i).padStart(2, '0')}`);
+        helper(`S${String(i).padStart(2, '0')}`), sleep(100);    // media asks the players first
     until('every slide and tap sends its key', 'global.heard', ['AudioRaiseVolume', 'AudioLowerVolume', 'MonBrightnessUp',
         'MonBrightnessDown', 'KbdBrightnessUp', 'KbdBrightnessDown', 'AudioNext', 'AudioPrev', 'AudioPrev', 'AudioPlay', 'AudioNext']);
+});
+
+attempt('media without another track', () => {
+    const state = {
+        sought: [], did: [], PlaybackStatus: 'Playing', CanSeek: true, CanGoNext: false, CanGoPrevious: false,
+        Seek(by) {
+            this.sought.push(Number(by) / 1e6);
+        },
+        Play() {
+            this.did.push('Play');
+            this.PlaybackStatus = 'Playing';
+        },
+        Pause() {
+            this.did.push('Pause');
+            this.PlaybackStatus = 'Paused';
+        },
+    };
+    const player = Gio.DBusExportedObject.wrapJSObject(`<node><interface name="org.mpris.MediaPlayer2.Player">
+        <method name="Seek"><arg type="x" direction="in"/></method><method name="Play"/><method name="Pause"/>
+        <property name="PlaybackStatus" type="s" access="read"/><property name="CanSeek" type="b" access="read"/>
+        <property name="CanGoNext" type="b" access="read"/><property name="CanGoPrevious" type="b" access="read"/>
+        </interface></node>`, state);
+    player.export(Gio.DBus.session, '/org/mpris/MediaPlayer2');
+    const name = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.mpris.MediaPlayer2.test', 0, null, null);
+    sleep(300);
+    js(`global.pressed = []; ${E}._actions._press = k => global.pressed.push(k.length); true`);
+    helper('S07');
+    sleep(500);
+    helper('S08');
+    sleep(500);
+    is('a single video jumps instead', state.sought, [10, -10]);
+    is('and no key is sent', js('global.pressed'), []);
+    state.CanGoNext = true;
+    helper('S07');
+    until('a player with a next track gets the key', 'global.pressed', [1]);
+    is('and does not jump', state.sought.length, 2);
+    // A tap also clicks the video, which pauses or plays it by itself
+    state.CanGoNext = false;
+    const tap = (id, click) => {
+        state.did = [];
+        helper(id);
+        sleep(200);
+        if (click)
+            state.PlaybackStatus = state.PlaybackStatus === 'Playing' ? 'Paused' : 'Playing';
+        sleep(700);
+        return [state.PlaybackStatus, state.did];
+    };
+    is('play or pause when the click did it', tap('S10', true), ['Paused', []]);
+    is('and when it did not', tap('S10', false), ['Playing', ['Play']]);
+    is('forward keeps playing', tap('S11', true), ['Playing', ['Play']]);
+    is('and jumped', state.sought.at(-1), 10);
+    js(`delete ${E}._actions._press; true`);
+    Gio.bus_unown_name(name);
+    player.unexport();
 });
 
 attempt('pointer', () => {
@@ -268,22 +322,43 @@ attempt('pointer', () => {
         global.mouse = s.create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE);
         global.go = (x, y) => global.mouse.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(), x, y); return true; })()`);
     const go = (x, y) => js(`global.go(${x}, ${y}); true`);
-    for (const [x, y, want] of [[0, 0, 'overview'], [1919, 0, 'quick-note'], [0, 1079, 'screensaver'], [1919, 1079, 'show-desktop']]) {
+    const ran = "global.ran.filter(a => a !== 'off')";
+    const reset = () => js('global.ran = []; true');
+    const corners = [['T01', 'top-left', 'overview'], ['T02', 'top-right', 'quick-note'],
+        ['T03', 'bottom-left', 'screensaver'], ['T04', 'bottom-right', 'show-desktop']];
+    // Settings from when corners were the screen's must not switch these off
+    bind({C01: 'off', C02: 'off', C03: 'off', C04: 'off'});
+    for (const [id, where, want] of corners) {
+        reset();
+        helper(id, where);
+        is(`touchpad corner ${where}`, js(ran), [want]);
+    }
+    js(`(() => { const C = imports.gi.Clutter; global.keyboard = C.get_default_backend().get_default_seat()
+        .create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE);
+        global.hold = (key, down) => global.keyboard.notify_keyval(imports.gi.GLib.get_monotonic_time(), key,
+            down ? C.KeyState.PRESSED : C.KeyState.RELEASED); return true; })()`);
+    for (const [key, mask, want] of [[0xffe3, 4, 'app-windows'], [0xffe1, 1, 'app:org.gnome.Nautilus.desktop'], [0xffe9, 8, 'key:Print']]) {
+        reset();
+        js(`global.hold(${key}, true); true`);
+        until('key is down', `global.get_pointer()[2] & ${mask}`, mask);
+        helper('T01', 'top-left');
+        js(`global.hold(${key}, false); true`);
+        until('key is up', `global.get_pointer()[2] & ${mask}`, 0);
+        is(`touchpad corner with key ${key}`, js(ran), [want]);
+    }
+    bind({});
+    for (const [x, y] of [[0, 0], [1919, 0], [0, 1079], [1919, 1079]]) {
         go(900, 500);
         sleep(150);
-        js('global.ran = []; true');
+        reset();
+        js(`${E}.lastFired = null; true`);
         go(x, y);
         sleep(600);
-        is(`corner ${x},${y}`, js("global.ran.filter(a => a !== 'off')"), [want]);
+        is(`screen corner ${x},${y} is noticed`, js(`${E}.lastFired`), 'M03');
+        is(`screen corner ${x},${y} does nothing`, js(ran), []);
     }
     go(900, 500);
     sleep(150);
-    js('global.ran = []; true');
-    go(0, 0);
-    sleep(80);
-    go(400, 400);
-    sleep(500);
-    is('passing through a corner does nothing', js("global.ran.filter(a => a !== 'off')"), []);
     js('global.ran = []; true');
     for (let i = 0; i < 7; i++) {
         go(i % 2 ? 900 : 500, 500);
@@ -358,6 +433,55 @@ attempt('settings and restarts', () => {
     js(`${E}._rival = true; true`);
     is('leaves gestures to the other extension', js(`${E}._onTouchpad({}) === false`), true);
     js(`${E}._checkRival(); true`);
+});
+
+attempt('gestures from the phone', () => {
+    const call = (method, args = null) => Gio.DBus.session.call_sync('org.gnome.Shell',
+        '/org/gnome/Shell/Extensions/LaptopGestures', 'org.gnome.Shell.Extensions.LaptopGestures',
+        method, args, null, 0, 4000, null).deepUnpack();
+    const phone = (id, detail = '') => call('Gesture', new GLib.Variant('(ss)', [id, detail]))[0];
+    const drag = (phase, dx = 0, dy = 0) => call('DragWindow', new GLib.Variant('(sdd)', [phase, dx, dy]));
+    bind({});
+    away();
+    const [active] = call('Active');
+    is('active has what is on', ['S01', 'E01', 'T05', 'G12', 'G16', 'A12', 'steps'].filter(i => !active.includes(i)), []);
+    is('and not what is off or not ours', ['E02', 'P07', 'G01', 'M09'].filter(i => active.includes(i)), []);
+    is('G12 says what it did', phone('G12'), 'overview');
+    until('G12 from the phone', overview);
+    phone('G12');
+    until('up again shows all apps', 'Main.overview.dash.showAppsButton.checked');
+    phone('G13');
+    until('down closes it', closed);
+    phone('E05', 'top');
+    until('E05 from the phone', 'Main.panel.statusArea.dateMenu.menu.isOpen');
+    phone('E05', 'top');
+    until('E05 again', '!Main.panel.statusArea.dateMenu.menu.isOpen');
+    js(`${E}.lastFired = null; true`);
+    is('off does nothing', phone('E02'), '');
+    is('nor do unknown ones', phone('cmd:true'), '');
+    is('nothing ran', js(`${E}.lastFired`), null);
+    bind({T05: 'overview'});
+    phone('T05', 'top-left');
+    until('T05 needs no Ctrl on the laptop', overview);
+    away();
+    bind({E13: 'overview'});
+    phone('E01', 'left');
+    phone('E01', 'left');
+    until('E13 from the phone', overview);
+    away();
+    bind({});
+    js("global.focusOn('org.test.Two'); true");
+    until('focus two', focused, 'org.test.Two');
+    sleep(300);
+    const at = '(() => { const r = global.display.focus_window.get_frame_rect(); return [r.x, r.y]; })()';
+    const [x, y] = js(at);
+    drag('begin');
+    drag('move', 25, 10);
+    drag('move', 25, 10);
+    until('the phone moves a window', at, [x + 50, y + 20]);
+    drag('end');
+    drag('move', 25, 10);
+    is('and lets go', js(at), [x + 50, y + 20]);
 });
 
 attempt('settings window', () => {
