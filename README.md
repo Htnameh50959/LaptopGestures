@@ -6,6 +6,8 @@ volume, brightness, keyboard light and media. You can change every one of them.
 
 Made for GNOME 46 on Wayland.
 
+**On Windows 10 or 11** there is an app with the same gestures and settings: see [windows/README.md](windows/README.md).
+
 ## Install
 
 ```bash

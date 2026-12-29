@@ -113,8 +113,11 @@ public class PreferencesWindow : Window
 
     void Fit()
     {
-        _wide.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double room = ActualWidth > 0 ? ActualWidth : Width; bool wide = room > 600 && _wide.DesiredSize.Width <= room - 92 || _pages.Count < 2, searching = _find.IsChecked == true;
+        // What the tabs need, not what they got: hidden or squeezed ones say too little.
+        _wide.Visibility = Visibility.Visible; double needs = 0;
+        foreach (UIElement t in _wide.Children) { t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); needs = Math.Max(needs, t.DesiredSize.Width * _pages.Count); }
+        _wide.InvalidateMeasure();
+        double room = ActualWidth > 0 ? ActualWidth : Width; bool wide = room > 600 && needs <= room - 92 || _pages.Count < 2, searching = _find.IsChecked == true;
         _wide.Visibility = wide && !searching && _pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         _name.Visibility = (!wide || _pages.Count < 2) && !searching ? Visibility.Visible : Visibility.Collapsed;
         _bottom.Visibility = wide || searching ? Visibility.Collapsed : Visibility.Visible; _searchBox.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
