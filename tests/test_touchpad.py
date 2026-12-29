@@ -43,6 +43,53 @@ def line(x0, y0, x1, y1, took, start=0.0, rest=0.0):
     return points + ([(start + took + rest, x1, y1)] if rest else [])
 
 
+def still(*fingers, edges=("top", "left", "right", "bottom"), button=()):
+    """When the pointer is held and let go: [(name, time)]."""
+    s, out, t, presses = touchpad.Still(W, H, edges), [], 0.0, list(button)
+    while t <= max(f[-1][0] for f in fingers) + 2 * STEP:
+        points = {}
+        for n, f in enumerate(fingers):
+            (t0, x0, y0), (t1, x1, y1) = f[0], f[-1]
+            if t0 <= t <= t1:
+                k = (t - t0) / (t1 - t0)
+                points[n] = (x0 + k * (x1 - x0), y0 + k * (y1 - y0))
+        press = presses.pop(0)[1] if presses and presses[0][0] <= t else None
+        out += [(name, round(t, 2)) for name in s.frame(t, points, press)]
+        t += STEP
+    return out
+
+
+class PointerStays(unittest.TestCase):
+    def test_a_slide_along_each_edge(self):
+        for f in (line(30, 4, 80, 5, .5), line(80, 4, 30, 3, .5), line(3, 20, 4, 60, .5), line(110, 60, 109, 20, .5),
+                  line(30, 75, 70, 74, .5)):
+            (first, at), (last, end) = still(f)
+            self.assertEqual((first, at, last), ("still", 0, "moving"))
+            self.assertGreaterEqual(end, .5)        # the whole way
+
+    def test_away_from_the_edge_it_moves_almost_at_once(self):
+        (_, _), (last, end) = still(line(55, 4, 60, 44, .4))
+        self.assertEqual(last, "moving")
+        self.assertLess(end * 100, 4)               # mm
+
+    def test_wandering_off_lets_go(self):
+        self.assertLess(still(line(30, 4, 80, 24, .5))[1][1], .3)
+
+    def test_elsewhere_and_unwanted_edges(self):
+        self.assertEqual(still(line(30, 30, 80, 30, .5)), [])
+        self.assertEqual(still(line(3, 20, 4, 60, .5), edges=["top"]), [])
+
+    def test_going_to_an_edge_never_holds(self):
+        self.assertEqual(still(line(55, 40, 56, 2, .3)), [])
+
+    def test_second_finger_and_button(self):
+        f = line(30, 4, 80, 4, 1)
+        held = still(f, line(60, 40, 61, 41, .3, start=.3))
+        self.assertEqual([n for n, _ in held], ["still", "moving"])     # and not again when it lifts
+        self.assertAlmostEqual(held[1][1], .3, delta=.02)
+        self.assertAlmostEqual(still(f, button=[(.2, True)])[1][1], .2, delta=.02)
+
+
 class Edges(unittest.TestCase):
     def test_from_each_edge(self):
         for name, f in {"E01": line(2, 40, 50, 42, .25), "E03": line(111, 40, 60, 38, .25),

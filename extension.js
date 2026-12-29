@@ -16,6 +16,7 @@ import {BOTTOM_TAPS, FINGER_NAMES, FROM_EDGE, TOUCHPAD_CORNERS,
 // Takes every three- and four-finger gesture for itself, so only one of us can have them
 const RIVAL = 'touchpad-gestures@alpha.com';
 const ACTIVE = 1;
+const SLIDES = {top: ['S05', 'S06'], left: ['S03', 'S04'], right: ['S01', 'S02'], bottom: ['S07', 'S08']};
 
 const {BEGIN, UPDATE, END, CANCEL} = Clutter.TouchpadGesturePhase;
 
@@ -32,7 +33,7 @@ export default class LaptopGestures extends Extension {
         this._loadSettings();
         this._settings.connectObject('changed', (_s, key) => {
             this._loadSettings();
-            if (key === 'edge-size')
+            if (key === 'edge-size' || this._stillEdges() !== this._still)
                 this._restartHelper();
         }, this);
 
@@ -356,6 +357,42 @@ export default class LaptopGestures extends Extension {
         }), corner);
     }
 
+    /** The edges with a slide set to something: there the pointer waits while a finger slides. */
+    _stillEdges() {
+        return Object.entries(SLIDES).filter(([, ids]) => ids.some(id => this._action(id) !== 'off'))
+            .map(([edge]) => edge).join();
+    }
+
+    /** Shuts the pointer in where it is. Taps, clicks and other fingers' gestures go on as usual. */
+    holdPointer() {
+        this.releasePointer();
+        const [x, y] = global.get_pointer();
+        if (x >= 2 && y >= 2) {
+            this._buildWalls(x, y);
+            return;
+        }
+        // A wall on the very first row or column lets a slanting push out around its end. So a
+        // little into the screen first, which GNOME does a moment later: walls now would stop it.
+        const clutter = global.stage.context?.get_backend?.() ?? Clutter.get_default_backend();
+        clutter.get_default_seat().warp_pointer(Math.max(2, x), Math.max(2, y));
+        this._timer('walls', 10, () => this._buildWalls(...global.get_pointer()));
+    }
+
+    _buildWalls(x, y) {
+        [x, y] = [Math.max(2, x), Math.max(2, y)];
+        const upright = at => new Meta.Barrier({backend: global.backend, x1: at, x2: at, y1: y - 2, y2: y + 4});
+        const flat = at => new Meta.Barrier({backend: global.backend, x1: x - 2, x2: x + 4, y1: at, y2: at});
+        this._walls = [...[x - 1, x + 2].map(upright), ...[y - 1, y + 2].map(flat)];
+        // In case the end of the slide is never heard of
+        this._timer('walls', 8000, () => this.releasePointer());
+    }
+
+    releasePointer() {
+        this._stopTimer('walls');
+        this._walls?.forEach(wall => wall.destroy());
+        this._walls = null;
+    }
+
     // ----------------------------------------------------------- the phone
 
     actionOf(id) {
@@ -394,10 +431,12 @@ export default class LaptopGestures extends Extension {
     // ----------------------------------------------------------- the helper
 
     _startHelper() {
+        this._still = this._stillEdges();
         const file = this._helperPath ?? this.dir.get_child('helper').get_child('touchpad.py').get_path();
         try {
             this._helper = Gio.Subprocess.new(
-                ['/usr/bin/python3', '-I', file, '--edge', String(this._settings.get_double('edge-size'))],
+                ['/usr/bin/python3', '-I', file, '--edge', String(this._settings.get_double('edge-size')),
+                    '--still', this._still],
                 Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
         } catch (error) {
             console.error('Laptop Gestures: the touchpad helper did not start', error);
@@ -413,6 +452,7 @@ export default class LaptopGestures extends Extension {
                 return;                         // we stopped it ourselves
             }
             this._helper = null;
+            this.releasePointer();
             const code = helper.get_if_exited() ? helper.get_exit_status() : -1;
             if (code === 3 || code === 4) {
                 console.log('Laptop Gestures: no touchpad access, so edge gestures are off');
@@ -450,6 +490,14 @@ export default class LaptopGestures extends Extension {
             this._failures = 0;
             return;
         }
+        if (id === 'still') {
+            this.holdPointer();
+            return;
+        }
+        if (id === 'moving') {
+            this.releasePointer();
+            return;
+        }
         if (id === 'five') {                    // not the four-finger gesture it looked like
             this._pinch = this._swipe = this._hold = null;
             return;
@@ -478,6 +526,7 @@ export default class LaptopGestures extends Extension {
 
     _stopHelper() {
         this._cancel?.cancel();
+        this.releasePointer();
         this._stopTimer('helper');
         this._helper?.force_exit();
         this._helper = this._cancel = null;

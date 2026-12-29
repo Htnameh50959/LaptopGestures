@@ -38,11 +38,11 @@ gnome-extensions disable touchpad-gestures@alpha.com
 
 ### As a .deb package (Ubuntu 24.04, Mint 22, Debian 13 and newer)
 
-**[⬇ Download laptop-gestures_1.1.0_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.0/laptop-gestures_1.1.0_all.deb)**, then `sudo apt install ./laptop-gestures_1.1.0_all.deb` in the folder it's in. Or build it yourself:
+**[⬇ Download laptop-gestures_1.1.1_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.1/laptop-gestures_1.1.1_all.deb)**, then `sudo apt install ./laptop-gestures_1.1.1_all.deb` in the folder it's in. Or build it yourself:
 
 ```sh
-packaging/build-deb.sh          # makes dist/laptop-gestures_1.1.0_all.deb
-sudo apt install ./dist/laptop-gestures_1.1.0_all.deb
+packaging/build-deb.sh          # makes dist/laptop-gestures_1.1.1_all.deb
+sudo apt install ./dist/laptop-gestures_1.1.1_all.deb
 ```
 
 Then log out and back in. The package includes the touchpad access of `setup-touchpad.sh`, and adds the **Laptop Gestures** app to the app menu: on/off, every setting, updates and uninstall. The app asks GitHub for a newer version once a day, when you open it, and installs it when you click Update.

@@ -5,8 +5,10 @@ GNOME only tells extensions how far fingers moved, not where they are, so edge
 gestures need this. It only listens: the touchpad keeps working as usual. Nothing
 is stored, and only gesture names are printed, one JSON object per line.
 
-    touchpad.py [--edge MM] [--fingers]     stops when its standard input closes
+    touchpad.py [--edge MM] [--fingers] [--still EDGES]     stops when its standard input closes
     --fingers: also how three and four fingers move, for desktops that don't tell (desktop.js)
+    --still top,left: also "still" and "moving", while a finger may be sliding along those edges
+                      and the pointer shouldn't follow it (extension.js)
     exit code 3: not allowed to read the touchpad     4: no touchpad found
 """
 
@@ -286,6 +288,45 @@ class Recogniser:
         return []
 
 
+class Still:
+    """Says when the pointer should stay where it is: from the moment a lone finger lands in an
+    edge's strip, for as long as it may be sliding along that edge. A slide is only sure after
+    SLIDE_START, and by then the pointer would have gone along."""
+
+    DECIDE = 2.5        # mm: enough to tell along the edge from away from it
+
+    def __init__(self, width, height, edges, edge=7.0):
+        self.where = Recogniser(width, height, edge)      # only for its geometry
+        self.wanted = set(edges)
+        self.touch = self.key = None
+        self.seen = False       # this touch, or one before it that hasn't lifted, was looked at
+
+    def _still(self, t):
+        for e in self.wanted & set(self.where.edges(t.x0, t.y0)):
+            inward, along = self.where._in(e, t)
+            depth = {"left": t.x, "right": self.where.w - t.x, "top": t.y, "bottom": self.where.h - t.y}[e]
+            if depth <= self.where.edge + 4 and (abs(inward) < self.DECIDE or abs(inward) <= 0.5 * along):
+                return True
+        return False
+
+    def frame(self, now, points, button=None):
+        was = self.touch is not None
+        if len(points) != 1 or button or (was and self.key not in points):
+            self.touch = None
+        elif was:
+            self.touch.move(*points[self.key], now)
+            if not self._still(self.touch):
+                self.touch = None
+        elif not self.seen:
+            (self.key, (x, y)), = points.items()
+            self.touch = Touch(x, y, now)
+            if not self._still(self.touch):
+                self.touch = None
+        self.seen = bool(points)
+        held = self.touch is not None
+        return [] if held == was else ["still" if held else "moving"]
+
+
 class Fingers:
     """Three and four fingers moving together, told the way GNOME tells it: begin, update and
     end of a swipe, pinch or hold. Distances are in GNOME's touchpad units, 4 to a millimetre."""
@@ -437,6 +478,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--edge", type=float, default=7.0)
     parser.add_argument("--fingers", action="store_true", help="also how three and four fingers move")
+    parser.add_argument("--still", default="", help="edges where the pointer shouldn't follow a slide")
     parser.add_argument("--check", action="store_true", help="only say whether it could run")
     args = parser.parse_args()
     path = find_touchpad()
@@ -454,6 +496,8 @@ def main():
     device = Device(fd)
     recogniser = Recogniser(*device.size(), edge=args.edge)
     fingers = Fingers() if args.fingers else None
+    edges = [e for e in args.still.split(",") if e in OPPOSITE]
+    still = Still(*device.size(), edges, edge=args.edge) if edges else None
     say("ready")
     poller = select.poll()
     poller.register(fd, select.POLLIN)
@@ -467,6 +511,9 @@ def main():
             for sec, usec, kind, code, value in EVENT.iter_unpack(data):
                 if device.feed(kind, code, value):
                     now, (points, button) = sec + usec / 1e6, device.frame()
+                    if still:                            # first: it's the one in a hurry
+                        for event in still.frame(now, points, button):
+                            say(event)
                     if fingers:
                         for event in fingers.frame(now, points, bool(button)):
                             say(event)

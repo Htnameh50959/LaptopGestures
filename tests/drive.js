@@ -107,6 +107,41 @@ const run = (a, d = null) => js(`${E}._actions.run(${JSON.stringify(a)}, ${JSON.
 const settings = `${E}._settings`;
 const bind = o => js(`${settings}.set_value('bindings', new imports.gi.GLib.Variant('a{ss}', ${JSON.stringify(o)})); true`);
 
+attempt('pointer stays during a slide', () => {
+    js(`global.mouse = global.backend.get_default_seat?.().create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE) ??
+        imports.gi.Clutter.get_default_backend().get_default_seat().create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); true`);
+    const at = () => js('global.get_pointer().slice(0, 2)');
+    const jump = (x, y) => {
+        js(`global.mouse.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(), ${x}, ${y}); true`);
+        sleep(150);
+    };
+    const move = (dx, dy) => {
+        js(`for (let i = 0; i < 20; i++) global.mouse.notify_relative_motion(imports.gi.GLib.get_monotonic_time(), ${dx / 20}, ${dy / 20}); true`);
+        sleep(150);
+    };
+    for (const [x, y] of [[700, 500], [0, 0], [1919, 1079], [900, 0], [901, 0], [900.6, 0.4], [0, 600]]) {
+        jump(x, y);
+        const from = at();
+        helper('still');
+        sleep(30);
+        for (const [dx, dy] of [[300, 0], [-300, 0], [0, 300], [0, -300], [260, 240], [-260, -240], [260, -240], [-260, 240], [-260, -3], [260, -3], [-260, 3]]) {
+            move(dx, dy);
+            const [nx, ny] = at();
+            is(`held at ${x},${y} against ${dx},${dy}`, Math.abs(nx - from[0]) <= 4 && Math.abs(ny - from[1]) <= 4 || [from, nx, ny], true);
+        }
+        helper('moving');
+        jump(700, 500);
+        move(100, 60);
+        const [nx, ny] = at();
+        is(`free again after ${x},${y}`, nx > 720 && ny > 510, true);
+    }
+    helper('still');
+    js(`${E}._stopHelper(); true`);
+    is('let go when the helper stops', js(`${E}._walls === null && !${E}._timers.walls`), true);
+    js(`${E}._startHelper(); true`);
+    is('edges with a slide', js(`${E}._still`), 'top,left,right,bottom');
+});
+
 attempt('three and four fingers', () => {
     swipe(3, 0, -100);
     until('G12 opens the overview', overview);
