@@ -11,6 +11,8 @@ It does the most in **GNOME 46 to 50** on Wayland. Other Linux desktops have few
 
 ## Install
 
+**One file for Windows and Linux:** [Install-LaptopGestures.cmd](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.1/Install-LaptopGestures.cmd) finds the newest version for the computer it runs on, checks it and installs it. In Windows double-click it. In Linux (Ubuntu, Mint, Debian, GleamOS) run `bash Install-LaptopGestures.cmd` in its folder.
+
 ```bash
 ./install.sh
 ```
