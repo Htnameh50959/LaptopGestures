@@ -55,23 +55,23 @@ public static class W { [DllImport("user32")] public static extern IntPtr GetFor
  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); public static string Front() { var s = new StringBuilder(200); GetClassName(GetForegroundWindow(), s, 200); return s.ToString(); }
  [DllImport("user32")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr x); }
 '@
-function Do($action) { Start-Process $exe "--do `"$action`""; Start-Sleep 3 }
+function Act($action) { Start-Process $exe "--do `"$action`""; Start-Sleep 3 }
 Get-Process | Where-Object MainWindowHandle -ne 0 | Out-Null
 Set-Content "$env:TEMP\one.txt" 'one'; Set-Content "$env:TEMP\two.txt" 'two'
 Start-Process charmap; Wait-For { (Get-Process charmap -ErrorAction SilentlyContinue).MainWindowHandle } | Out-Null; Start-Process explorer 'C:\Windows'; Start-Process explorer 'C:\Users'; Start-Sleep 5
 $map = (Get-Process charmap).MainWindowHandle
-Do 'app-windows'; Shot 'app-windows'; Stop-App
-Do 'panel@left'; Shot 'panel'; Stop-App
-Do 'screensaver'; Shot 'clock'; Stop-App
+Act 'app-windows'; Shot 'app-windows'; Stop-App
+Act 'panel@left'; Shot 'panel'; Stop-App
+Act 'screensaver'; Shot 'clock'; Stop-App
 Start-Process $exe '--do locate-pointer'; for ($i = 0; $i -lt 12; $i++) { Start-Sleep -Milliseconds 250; if ($i -ge 3) { Shot "ripple-$i" } }; Stop-App
-Do 'overview'; Shot 'task-view'; Write-Host "Task View is a $([W]::Front())"; Stop-App; [W]::keybd_event(27, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(27, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
-Do 'app-grid'; Shot 'start-menu'; Write-Host "Start is a $([W]::Front())"; Stop-App; [W]::keybd_event(27, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(27, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
-$before = [W]::GetForegroundWindow(); Do 'switch-app'; $after = [W]::GetForegroundWindow(); Check ($before -ne $after) "changes to the previous app ($([W]::Front()))"; Stop-App
-Do 'minimize-all'; Check ([W]::IsIconic($map)) 'minimizes all windows'; Stop-App
-[W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Do 'app:charmap.exe'; Do 'key:<Alt>F4'; [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero); Check ((Get-Process charmap -ErrorAction SilentlyContinue | Measure-Object).Count -le 1) 'presses a shortcut, also with Ctrl held down'; Stop-App
-Do 'quick-note'; Check (Test-Path (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Quick Note.txt')) 'opens a quick note'; Shot 'quick-note'; Stop-App
-Do 'cmd:echo ok> "%TEMP%\gesture done.txt"'; Check (Test-Path "$env:TEMP\gesture done.txt") 'runs a command'; Stop-App
-Do 'app:no-such-app.exe'; Shot 'no-such-app'; Stop-App
+Act 'overview'; Shot 'task-view'; Write-Host "Task View is a $([W]::Front())"; Stop-App; [W]::keybd_event(27, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(27, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
+Act 'app-grid'; Shot 'start-menu'; Write-Host "Start is a $([W]::Front())"; Stop-App; [W]::keybd_event(27, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(27, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
+$before = [W]::GetForegroundWindow(); Act 'switch-app'; $after = [W]::GetForegroundWindow(); Check ($before -ne $after) "changes to the previous app ($([W]::Front()))"; Stop-App
+Act 'minimize-all'; Check ([W]::IsIconic($map)) 'minimizes all windows'; Stop-App
+[W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Act 'app:charmap.exe'; Act 'key:<Alt>F4'; [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero); Check ((Get-Process charmap -ErrorAction SilentlyContinue | Measure-Object).Count -le 1) 'presses a shortcut, also with Ctrl held down'; Stop-App
+Act 'quick-note'; Check (Test-Path (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Quick Note.txt')) 'opens a quick note'; Shot 'quick-note'; Stop-App
+Act 'cmd:echo ok> "%TEMP%\gesture done.txt"'; Check (Test-Path "$env:TEMP\gesture done.txt") 'runs a command'; Stop-App
+Act 'app:no-such-app.exe'; Shot 'no-such-app'; Stop-App
 
 # ---- updating
 Start-Process $exe '--tray'; Start-Sleep 3; $app = Get-Process LaptopGestures | Select-Object -First 1; Remove-Item $desk
