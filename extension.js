@@ -10,19 +10,13 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 import {ROWS, actionFor} from './catalog.js';
 import {Actions} from './actions.js';
 import {PhoneGestures} from './phone.js';
-import {Shake, Swipe, WORKSPACE_STRIDE, atEdge, cornerAt, cornerId} from './recognise.js';
+import {BOTTOM_TAPS, FINGER_NAMES, FROM_EDGE, TOUCHPAD_CORNERS,
+    Shake, Swipe, WORKSPACE_STRIDE, atEdge, cornerAt, cornerId} from './recognise.js';
 
 // Takes every three- and four-finger gesture for itself, so only one of us can have them
 const RIVAL = 'touchpad-gestures@alpha.com';
 const ACTIVE = 1;
 
-const FINGER_NAMES = {
-    3: {up: 'G12', down: 'G13', left: 'G14', right: 'G15'},
-    4: {up: 'G19', down: 'G20', left: 'G21', right: 'G22'},
-};
-const FROM_EDGE = ['E01', 'E03', 'E05', 'E07'];
-const TOUCHPAD_CORNERS = ['T01', 'T02', 'T03', 'T04'];
-const BOTTOM_TAPS = ['S09', 'S10', 'S11'];
 const {BEGIN, UPDATE, END, CANCEL} = Clutter.TouchpadGesturePhase;
 
 export default class LaptopGestures extends Extension {
@@ -293,8 +287,9 @@ export default class LaptopGestures extends Extension {
         const window = global.display.focus_window;
         if (!window?.allows_move() || window.is_fullscreen())
             return null;
-        if (window.get_maximized())
-            window.unmaximize(Meta.MaximizeFlags.BOTH);
+        // GNOME 49 replaced get_maximized() and unmaximize()'s argument
+        if (window.get_maximized ? window.get_maximized() : window.is_maximized())
+            window.unmaximize(...window.get_maximized ? [Meta.MaximizeFlags.BOTH] : []);
         const {x, y} = window.get_frame_rect();
         const id = window.connect('unmanaging', () => (this._dragged = null));
         return {window, x, y, id};

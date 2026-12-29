@@ -20,5 +20,9 @@
       <default>250</default>
       <summary>How long the pointer must stay in a corner, in milliseconds</summary>
     </key>
+    <key name="desktop-on" type="b">
+      <default>true</default>
+      <summary>Whether the gestures are on, on desktops other than GNOME</summary>
+    </key>
   </schema>
 </schemalist>

@@ -250,7 +250,10 @@ attempt('keys', () => {
 
 attempt('media keys', () => {
     // Listen for the keys the way GNOME's own settings service does
-    js(`global.heard = []; global.keys = {}; for (const k of ['AudioRaiseVolume', 'AudioLowerVolume', 'MonBrightnessUp', 'MonBrightnessDown',
+    // From GNOME 49 the shell answers the brightness keys itself, so stand in for that
+    js(`global.heard = []; global.keys = {}; if (Main.brightnessManager) for (const [name, k] of [['up', 'MonBrightnessUp'], ['down', 'MonBrightnessDown']])
+            Main.wm.setCustomKeybindingHandler('screen-brightness-' + name, -1, () => global.heard.push(k));
+        for (const k of ['AudioRaiseVolume', 'AudioLowerVolume', ...Main.brightnessManager ? [] : ['MonBrightnessUp', 'MonBrightnessDown'],
         'KbdBrightnessUp', 'KbdBrightnessDown', 'AudioNext', 'AudioPrev', 'AudioPlay']) {
             const id = global.display.grab_accelerator('XF86' + k, 0);
             Main.wm.allowKeybinding(imports.gi.Meta.external_binding_name_for_action(id), -1);

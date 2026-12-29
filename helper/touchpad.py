@@ -5,7 +5,8 @@ GNOME only tells extensions how far fingers moved, not where they are, so edge
 gestures need this. It only listens: the touchpad keeps working as usual. Nothing
 is stored, and only gesture names are printed, one JSON object per line.
 
-    touchpad.py [--edge MM]     stops when its standard input closes
+    touchpad.py [--edge MM] [--fingers]     stops when its standard input closes
+    --fingers: also how three and four fingers move, for desktops that don't tell (desktop.js)
     exit code 3: not allowed to read the touchpad     4: no touchpad found
 """
 
@@ -285,6 +286,77 @@ class Recogniser:
         return []
 
 
+class Fingers:
+    """Three and four fingers moving together, told the way GNOME tells it: begin, update and
+    end of a swipe, pinch or hold. Distances are in GNOME's touchpad units, 4 to a millimetre."""
+
+    UNITS = 4
+    SETTLE = 0.04       # s: fingers never land at the same moment; wait for the last one
+
+    def __init__(self):
+        self.count = 0          # fingers of the gesture going on; 0: none
+        self.over = False       # it ended, but not every finger has lifted yet
+        self.kind = None
+
+    def _measure(self, points):
+        xs, ys = zip(*points.values())
+        x, y = sum(xs) / len(xs), sum(ys) / len(ys)
+        return x, y, sum(math.hypot(a - x, b - y) for a, b in points.values()) / len(points)
+
+    def _say(self, phase, t, dx=0.0, dy=0.0, scale=1.0):
+        return ("multi", {"kind": self.kind, "phase": phase, "fingers": self.count, "time": round(t * 1000),
+                          "dx": round(dx * self.UNITS, 2), "dy": round(dy * self.UNITS, 2), "scale": round(scale, 3)})
+
+    def _stop(self, t, phase):
+        out = [self._say(phase, t)] if self.kind else []
+        self.count, self.kind = 0, None
+        return out
+
+    def frame(self, now, points, pressed=False):
+        n = len(points)
+        out = []
+        if self.count and n != self.count:
+            # More fingers: something else after all. Fewer: they are lifting.
+            more = n > self.count
+            if not more and self.kind is None and now - self.since >= self.SETTLE:
+                self.kind = "hold"      # nothing is heard from fingers that keep quite still
+                out = [self._say("begin", self.since)]
+            out += self._stop(now, "cancel" if more else "end")
+            self.over = not (more and n == 4)
+        if pressed and self.count:      # a press of the button is a click or a drag
+            out += self._stop(now, "cancel")
+            self.over = True
+        if n == 0:
+            self.over = False
+        if n not in (3, 4) or self.over:
+            return out
+        x, y, spread = self._measure(points)
+        if not self.count:
+            self.count, self.ids, self.since = n, set(points), now
+            self.x0, self.y0, self.spread0 = x, y, spread
+            return out
+        if set(points) != self.ids:     # another finger in its place
+            out += self._stop(now, "cancel")
+            self.over = True
+            return out
+        if self.kind is None:
+            if now - self.since < self.SETTLE:
+                return out
+            self.kind = "hold"
+            out.append(self._say("begin", self.since))
+        if self.kind == "hold":
+            moved, wider = math.hypot(x - self.x0, y - self.y0), abs(spread - self.spread0)
+            if max(moved, wider) < 2:
+                return out
+            out.append(self._say("cancel", now))
+            self.kind = "pinch" if wider > moved else "swipe"
+            out.append(self._say("begin", now))
+            self.x, self.y = self.x0, self.y0
+        out.append(self._say("update", now, x - self.x, y - self.y, spread / max(self.spread0, 1)))
+        self.x, self.y = x, y
+        return out
+
+
 # ---------------------------------------------------------------- the device
 
 def find_touchpad():
@@ -315,6 +387,7 @@ class Device:
         if not self.x_axis[2] or not self.y_axis[2]:
             raise OSError("the touchpad doesn't say how big it is")
         self.slot, self.slots, self.button = 0, {}, None
+        self.last = {}      # what each slot said last
         self.lost = False
 
     def size(self):
@@ -324,7 +397,7 @@ class Device:
         """True when a frame is complete."""
         if kind == EV_SYN:
             if code == SYN_DROPPED:      # events went missing: start over with no fingers
-                self.lost, self.slots = True, {}
+                self.lost, self.slots, self.last = True, {}, {}
             elif code == SYN_REPORT:
                 was_lost, self.lost = self.lost, False
                 return not was_lost
@@ -337,9 +410,10 @@ class Device:
                 self.slot = value
             elif code == TRACKING:
                 if value < 0:
-                    self.slots.pop(self.slot, None)
+                    self.last[self.slot] = self.slots.pop(self.slot, {})
                 else:
-                    self.slots[self.slot] = {"id": value}
+                    # The kernel is silent about a value that is the same as the last finger's here
+                    self.slots[self.slot] = {**self.last.get(self.slot, {}), "id": value}
             elif self.slot in self.slots:
                 self.slots[self.slot][code] = value
         return False
@@ -362,6 +436,7 @@ def say(event):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--edge", type=float, default=7.0)
+    parser.add_argument("--fingers", action="store_true", help="also how three and four fingers move")
     parser.add_argument("--check", action="store_true", help="only say whether it could run")
     args = parser.parse_args()
     path = find_touchpad()
@@ -378,6 +453,7 @@ def main():
     fcntl.ioctl(fd, 0x400445A0, struct.pack("i", 1))        # EVIOCSCLOCKID: monotonic
     device = Device(fd)
     recogniser = Recogniser(*device.size(), edge=args.edge)
+    fingers = Fingers() if args.fingers else None
     say("ready")
     poller = select.poll()
     poller.register(fd, select.POLLIN)
@@ -390,7 +466,11 @@ def main():
             data = os.read(fd, EVENT.size * 64)              # OSError: the touchpad is gone
             for sec, usec, kind, code, value in EVENT.iter_unpack(data):
                 if device.feed(kind, code, value):
-                    for event in recogniser.frame(sec + usec / 1e6, *device.frame()):
+                    now, (points, button) = sec + usec / 1e6, device.frame()
+                    if fingers:
+                        for event in fingers.frame(now, points, bool(button)):
+                            say(event)
+                    for event in recogniser.frame(now, points, button):
                         say(event)
         else:
             for event in recogniser.tick(time.monotonic()):

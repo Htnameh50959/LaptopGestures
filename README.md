@@ -1,10 +1,11 @@
 # Laptop Gestures
 
-A GNOME Shell extension that gives the touchpad's edges and corners, multi-touch
+An app and GNOME Shell extension that gives the touchpad's edges and corners, multi-touch
 gestures, long presses and pointer movements an action each. Slide along the touchpad's edges for
 volume, brightness, keyboard light and media. You can change every one of them.
 
-Made for GNOME 46 on Wayland.
+It does the most in **GNOME 46 to 50** on Wayland. Other Linux desktops have fewer actions; see
+[Other desktops](#other-desktops).
 
 **On Windows 10 or 11** there is an app with the same gestures and settings: see [windows/README.md](windows/README.md).
 
@@ -35,26 +36,52 @@ gesture for itself. While it's on, this extension leaves those alone. To hand th
 gnome-extensions disable touchpad-gestures@alpha.com
 ```
 
-### As a .deb package (GNOME 46: Ubuntu 24.04, Mint 22)
+### As a .deb package (Ubuntu 24.04, Mint 22, Debian 13 and newer)
 
-**[⬇ Download laptop-gestures_1.0.0_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.0.0/laptop-gestures_1.0.0_all.deb)**, then `sudo apt install ./laptop-gestures_1.0.0_all.deb` in the folder it's in. Or build it yourself:
+**[⬇ Download laptop-gestures_1.1.0_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.0/laptop-gestures_1.1.0_all.deb)**, then `sudo apt install ./laptop-gestures_1.1.0_all.deb` in the folder it's in. Or build it yourself:
 
 ```sh
-packaging/build-deb.sh          # makes dist/laptop-gestures_1.0.0_all.deb
-sudo apt install ./dist/laptop-gestures_1.0.0_all.deb
+packaging/build-deb.sh          # makes dist/laptop-gestures_1.1.0_all.deb
+sudo apt install ./dist/laptop-gestures_1.1.0_all.deb
 ```
 
-Then log out and back in. The package includes the touchpad access of `setup-touchpad.sh`, and adds the **Laptop Gestures** app to the app menu: on/off, every setting, and uninstall.
+Then log out and back in. The package includes the touchpad access of `setup-touchpad.sh`, and adds the **Laptop Gestures** app to the app menu: on/off, every setting, updates and uninstall. The app asks GitHub for a newer version once a day, when you open it, and installs it when you click Update.
 
 Installed from this folder before? Remove that copy first, or it would be used instead of the package's: `rm -r ~/.local/share/gnome-shell/extensions/laptop-gestures@hemanth`. (`./uninstall.sh` would also erase your settings.)
 
 ## Settings
+
+Open **Laptop Gestures** in the app menu, or in GNOME:
 
 ```bash
 gnome-extensions prefs laptop-gestures@hemanth
 ```
 
 Each gesture can do any of the built-in actions, press a shortcut, open an app or run a command.
+
+## Other desktops
+
+There, a small program runs in the background from login (`laptop-gestures --background`) and the app
+shows which gestures and actions the desktop has.
+
+| Desktop | Tried | What it can't do |
+|---|---|---|
+| Cutefish (GleamOS) | GleamOS 1.2.7 | Back and forward, shortcuts of your own, notifications, quick settings, dock, quick-access panel, zoom |
+| Cinnamon (X11) | 6.4 | Quick settings, dock, quick-access panel, showing only this app's windows |
+| KDE Plasma (Wayland) | 6.3 | Three- and four-finger swipes and pinches: Plasma keeps those. Moving windows, shortcuts of your own |
+| Xfce (X11) | 4.20 | Overview, calendar, notifications, zoom |
+| Sway | 1.10 | Overview, windows, zoom. Shortcuts need `wtype` |
+| Others on X11, Hyprland, Cinnamon on Wayland | not yet | |
+
+"Tried" means in a virtual machine with a made-up touchpad, not yet by hand on a laptop.
+
+- Pointer gestures (screen corners, shaking) are for GNOME only.
+- In GleamOS, swiping between desks needs a second desk: open the overview and press + at the top.
+- While Cinnamon's own gestures, Touchégg or gestures in Sway's or Hyprland's settings are on, three- and
+  four-finger swipes are left to them.
+- Nothing happens while the screen is locked.
+- On X11 it uses `xdotool` and libwnck (`gir1.2-wnck-3.0`); the package brings them.
+- Sway and Hyprland may not start programs at login by themselves: add `exec laptop-gestures --background` to their settings.
 
 ## From the phone
 

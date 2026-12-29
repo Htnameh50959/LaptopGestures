@@ -70,3 +70,11 @@ export async function afterClick(toggle) {
             await call(player.name, PATH, PLAYER, wanted ? 'Play' : 'Pause');
     };
 }
+
+/** Next, Previous or PlayPause on the player that is playing, or the first one there is. For desktops where there is no media key to press. */
+export async function press(method) {
+    const players = await allPlayers();
+    const player = players.find(isPlaying) ?? players[0];
+    if (player)
+        await call(player.name, PATH, PLAYER, method);
+}

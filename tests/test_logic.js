@@ -1,4 +1,5 @@
 // gjs -m tests/test_logic.js
+import {Engine} from '../engine.js';
 import {ACTIONS, GROUPS, ROWS, actionFor} from '../catalog.js';
 import {Shake, Swipe, WORKSPACE_STRIDE, cornerAt, cornerId} from '../recognise.js';
 import System from 'system';
@@ -89,6 +90,49 @@ is('T03', cornerId('bottom-left'), 'T03');
 is('T08', cornerId('bottom-right', {ctrl: true}), 'T08');
 is('T09', cornerId('top-left', {shift: true}), 'T09');
 is('T10', cornerId('top-left', {alt: true}), 'T10');
+
+// Other desktops: from what the helper says to actions
+{
+    const ran = [], moved = [];
+    let waiting = null;
+    const engine = new Engine({
+        run: action => action !== 'off' && ran.push(action), runTap: action => ran.push(`tap ${action}`),
+        keysHeld: () => ({ctrl: true}), grab: () => true, moveBy: (x, y) => moved.push([x, y]), drop: () => moved.push('drop'),
+    }, (_ms, fn) => {
+        waiting = fn;
+        return () => (waiting = null);
+    });
+    const after = (...events) => {
+        ran.length = moved.length = 0;
+        events.forEach(e => engine.on(...e));
+        return ran.join();
+    };
+    const multi = (kind, fingers, phase, time, dx = 0, dy = 0, scale = 1) => ['multi', {kind, fingers, phase, time, dx, dy, scale}];
+    const swipe = (n, dx, dy, parts = 1) => [multi('swipe', n, 'begin', 1000),
+        ...Array(parts).fill(multi('swipe', n, 'update', 1100, dx / parts, dy / parts)), multi('swipe', n, 'end', 1200)];
+    is('G12', after(...swipe(3, 5, -90)), 'overview');
+    is('G14', after(...swipe(3, -90, 5)), 'workspace-prev');
+    is('G22 once', after(...swipe(4, 90, 0)), 'workspace-next');
+    is('G22 keeps going', after(...swipe(4, 700, 0, 20)), 'workspace-next,workspace-next');
+    is('too short', after(...swipe(3, 10, 0)), '');
+    is('G17', after(multi('pinch', 4, 'begin', 0), multi('pinch', 4, 'update', 9, 0, 0, 0.5), multi('pinch', 4, 'end', 9)), 'app-grid');
+    is('five are not four', after(multi('pinch', 4, 'begin', 0), multi('pinch', 4, 'update', 9, 0, 0, 0.5), ['five'], multi('pinch', 4, 'cancel', 9)), '');
+    is('A10', after(multi('hold', 3, 'begin', 0), multi('hold', 3, 'end', 800)), 'task-manager');
+    is('a short hold', after(multi('hold', 3, 'begin', 0), multi('hold', 3, 'end', 300)), '');
+    is('rest, then move, drags', after(multi('hold', 3, 'begin', 500), multi('hold', 3, 'cancel', 1000), ...swipe(3, -90, 5)), '');
+    is('the window', moved, [[-90, 5], 'drop']);
+    is('Ctrl and a corner', after(['T03', 'bottom-left']), 'lock');
+    is('tap', after(['S10']), 'tap media-play');
+    engine.bindings = {E13: 'lock'};
+    is('double swipe', after(['E01', 'left'], ['E01', 'left']), 'lock');
+    after(['E01', 'left']);
+    is('a single one waits', ran, []);
+    waiting();
+    is('and then comes', ran, ['back']);
+    engine.fingersTaken = true;
+    is('left to the desktop', after(...swipe(3, 5, -90)), '');
+    is('but not holds', after(multi('hold', 3, 'begin', 0), multi('hold', 3, 'end', 800)), 'task-manager');
+}
 
 print(failed ? `${failed} failed` : 'all passed');
 System.exit(failed ? 1 : 0);

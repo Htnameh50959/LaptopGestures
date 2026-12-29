@@ -206,7 +206,7 @@ class Kernel(unittest.TestCase):
     def device(self):
         d = touchpad.Device.__new__(touchpad.Device)
         d.x_axis, d.y_axis = (0, 3390, 30), (0, 2340, 30)
-        d.slot, d.slots, d.button, d.lost = 0, {}, None, False
+        d.slot, d.slots, d.button, d.lost, d.last = 0, {}, None, False, {}
         return d
 
     def test_slots(self):

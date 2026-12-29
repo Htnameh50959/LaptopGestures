@@ -1,18 +1,31 @@
-// The Laptop Gestures app of the .deb package: are the gestures running, on/off, every
-// setting (the same pages as in GNOME's Extensions app) and uninstall.
+// The Laptop Gestures app: are the gestures running, on/off, every setting (the same pages as
+// in GNOME's Extensions app), updates and uninstall. On other desktops than GNOME it's desktop.js
+// that runs the gestures, and this app starts it.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import {programInvocationName} from 'system';
 
+import {desktopHere} from './desktops.js';
 import {SettingsPages, shellSettings} from './settingsui.js';
+import {updateRow} from './updaterow.js';
 
 const APP_ID = 'io.github.Htnameh50959.LaptopGestures';
 const HERE = Gio.File.new_for_uri(import.meta.url).get_parent();
 const metadata = JSON.parse(new TextDecoder().decode(HERE.get_child('metadata.json').load_contents(null)[1]));
 const UUID = metadata.uuid;
-const inGnome = (GLib.getenv('XDG_CURRENT_DESKTOP') ?? '').split(':').includes('GNOME');
+const DESKTOP = 'io.github.Htnameh50959.LaptopGestures.Desktop';
+const DESKTOP_PATH = '/io/github/Htnameh50959/LaptopGestures/Desktop';
+const installed = readText('VERSION');      // null when it's not from the package
+
+function readText(name) {
+    try {
+        return new TextDecoder().decode(HERE.get_child(name).load_contents(null)[1]).trim();
+    } catch {
+        return null;
+    }
+}
 
 function gestureSettings() {
     const source = Gio.SettingsSchemaSource.new_from_directory(
@@ -50,21 +63,15 @@ function askShell(done) {
         });
 }
 
-function describe(info, shell) {
-    if (!shell) {
-        return ['GNOME isn’t installed',
-            'The gestures are part of GNOME, so they can’t work on this desktop. Install GNOME, then choose GNOME when you log in.'];
-    }
-    if (!inGnome || !info) {
-        return ['Not in a GNOME session',
-            'Log out and choose GNOME when you log in. Settings you change here are kept for then.'];
-    }
+function describe(info) {
     if (!Object.keys(info).length)
         return ['Log out and back in', 'GNOME finds newly installed extensions only when you log in.'];
     if (info.state === 3)
         return ['Something went wrong', info.error || 'GNOME couldn’t start the gestures.'];
     if (info.state === 4)
         return ['Doesn’t fit this GNOME version', `Made for GNOME ${metadata['shell-version'].join(', ')}.`];
+    if (info.state === 1 && installed && info['version-name'] !== installed)
+        return ['Log out and back in', `Version ${installed} is installed. GNOME still runs the one from before.`];
     if (info.state === 1)
         return ['The gestures are on', 'Each page here lists gestures and what they do.'];
     return ['The gestures are off', 'Turn them on below.'];
@@ -109,12 +116,13 @@ function uninstall(window) {
     ask.present(window);
 }
 
+/** On/off in GNOME, where the gestures are an extension. */
 function onOff(window) {
     const shell = shellSettings();
     const group = new Adw.PreferencesGroup();
     const status = new Adw.ActionRow({title_lines: 0, subtitle_lines: 0, use_markup: false});
     const refresh = () => askShell(info => {
-        [status.title, status.subtitle] = describe(info, shell);
+        [status.title, status.subtitle] = describe(info ?? {});
     });
     group.add(status);
 
@@ -145,6 +153,67 @@ function onOff(window) {
     return group;
 }
 
+/** On/off elsewhere, where desktop.js runs in the background. */
+function onOffDesktop(window, desktop, settings) {
+    const group = new Adw.PreferencesGroup();
+    const status = new Adw.ActionRow({title_lines: 0, subtitle_lines: 0, use_markup: false});
+    const toggle = new Adw.SwitchRow({title: 'Use the gestures'});
+    settings.bind('desktop-on', toggle, 'active', Gio.SettingsBindFlags.DEFAULT);
+    group.add(status);
+    group.add(toggle);
+    const says = {
+        on: ['The gestures are on', `On ${desktop.name}. Each page here lists gestures and what they do.`],
+        off: ['The gestures are off', 'Turn them on below.'],
+        starting: ['Starting…', ''],
+        'no access': ['No access to the touchpad', 'Log out and back in. If this stays, use the command below.'],
+        'no touchpad': ['No touchpad found', ''],
+    };
+    const start = () => Gio.Subprocess.new(['gjs', '-m', HERE.get_child('desktop.js').get_path()], Gio.SubprocessFlags.NONE);
+    let started = false;
+    const ask = () => Gio.DBus.session.call(DESKTOP, DESKTOP_PATH, 'org.freedesktop.DBus.Properties', 'GetAll',
+        new GLib.Variant('(s)', [DESKTOP]), null, Gio.DBusCallFlags.NO_AUTO_START, 2000, null, (bus, result) => {
+            let running = null;
+            try {
+                [running] = bus.call_finish(result).recursiveUnpack();
+            } catch {
+                // not running
+            }
+            if (running && installed && running.Version !== installed) {      // from before an update
+                bus.call_sync(DESKTOP, DESKTOP_PATH, DESKTOP, 'Quit', null, null, 0, 2000, null);
+                running = null;
+                started = false;
+            }
+            if (!running && !started) {
+                started = true;
+                start();
+            }
+            [status.title, status.subtitle] = says[running?.State ?? 'starting'];
+        });
+    ask();
+    const again = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+        ask();
+        return GLib.SOURCE_CONTINUE;
+    });
+    window.connect('close-request', () => {
+        GLib.source_remove(again);
+        return false;
+    });
+    return group;
+}
+
+function updates(window) {
+    const row = updateRow(window, HERE, 'Htnameh50959/LaptopGestures', 'laptop-gestures', () => {
+        // The new version's own app
+        Gio.Subprocess.new(['sh', '-c', 'sleep 1; exec laptop-gestures'], Gio.SubprocessFlags.NONE);
+        window.close();
+    });
+    if (!row)
+        return [];
+    const group = new Adw.PreferencesGroup({title: 'Updates'});
+    group.add(row);
+    return [group];
+}
+
 function removal(window) {
     const button = new Gtk.Button({label: 'Uninstall…', halign: Gtk.Align.CENTER,
         css_classes: ['destructive-action', 'pill']});
@@ -159,8 +228,15 @@ app.connect('activate', () => {
     let window = app.active_window;
     if (!window) {
         window = new Adw.PreferencesWindow({application: app, title: 'Laptop Gestures', icon_name: APP_ID});
-        new SettingsPages(gestureSettings(), HERE).addTo(window,
-            {first: [onOff(window)], last: [removal(window)]});
+        const settings = gestureSettings();
+        askShell(info => {
+            // GNOME Shell answers; anything else is a desktop of its own
+            const desktop = info ? null : desktopHere();
+            new SettingsPages(settings, HERE, desktop).addTo(window, {
+                first: [desktop ? onOffDesktop(window, desktop, settings) : onOff(window)],
+                last: [...updates(window), removal(window)],
+            });
+        });
     }
     window.present();
 });

@@ -4,6 +4,15 @@
 /** One workspace, in the units GNOME uses for a touchpad's width (its swipeTracker.js). */
 export const WORKSPACE_STRIDE = 400;
 
+/** Event IDs, for the extension (extension.js) and for other desktops (engine.js). */
+export const FINGER_NAMES = {
+    3: {up: 'G12', down: 'G13', left: 'G14', right: 'G15'},
+    4: {up: 'G19', down: 'G20', left: 'G21', right: 'G22'},
+};
+export const FROM_EDGE = ['E01', 'E03', 'E05', 'E07'];
+export const TOUCHPAD_CORNERS = ['T01', 'T02', 'T03', 'T04'];
+export const BOTTOM_TAPS = ['S09', 'S10', 'S11'];
+
 /** Three- and four-finger swipes: decided by where the fingers end up. */
 export class Swipe {
     constructor(threshold = 40, timeout = 2000) {

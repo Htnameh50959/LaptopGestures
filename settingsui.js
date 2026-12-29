@@ -16,9 +16,11 @@ const HINTS = {
 const NAMES = new Map(ACTIONS);
 
 export class SettingsPages {
-    constructor(settings, dir) {
+    // desktop: from desktops.js, when it isn't GNOME
+    constructor(settings, dir, desktop = null) {
         this._settings = settings;
         this.dir = dir;
+        this._desktop = desktop;
     }
 
     // first, last: groups the app adds to the General page
@@ -31,7 +33,7 @@ export class SettingsPages {
     }
 
     _general(first, last) {
-        const page = new Adw.PreferencesPage({title: 'General', icon_name: 'emblem-system-symbolic'});
+        const page = new Adw.PreferencesPage({title: 'General', icon_name: 'preferences-system-symbolic'});
         first.forEach(group => page.add(group));
         const status = new Adw.PreferencesGroup({title: 'Status'});
         const access = new Adw.ActionRow({title: 'Touchpad edges and corners', subtitle: 'Checking…'});
@@ -53,12 +55,16 @@ export class SettingsPages {
             });
             access.add_suffix(copy);
         });
-        const shell = shellSettings();
+        const shell = this._desktop ? null : shellSettings();
         const rival = 'touchpad-gestures@alpha.com';
         if (shell?.get_strv('enabled-extensions').includes(rival) &&
             !shell.get_strv('disabled-extensions').includes(rival)) {
             status.add(new Adw.ActionRow({title: 'Three- and four-finger gestures',
                 subtitle: 'Off, because Custom Touchpad Gestures is on. Turn that extension off to use these.'}));
+        }
+        if (this._desktop?.fingersTakenBy) {
+            status.add(new Adw.ActionRow({title: 'Three- and four-finger swipes and pinches', use_markup: false,
+                subtitle: `Left to ${this._desktop.fingersTakenBy}`}));
         }
         page.add(status);
 
@@ -66,7 +72,7 @@ export class SettingsPages {
         for (const [key, title, subtitle, lower, upper, step] of [
             ['edge-size', 'Edge width', 'Millimetres for holds; swipes must start in the outer half', 3, 15, 1],
             ['swipe-distance', 'Swipe distance', 'How far three- and four-finger swipes must go', 15, 150, 5],
-            ['corner-delay', 'Screen corner delay', 'Milliseconds the pointer must stay in a screen corner', 0, 2000, 50],
+            ...this._desktop ? [] : [['corner-delay', 'Screen corner delay', 'Milliseconds the pointer must stay in a screen corner', 0, 2000, 50]],
         ]) {
             const row = new Adw.SpinRow({title, subtitle,
                 adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, page_increment: step * 2})});
@@ -90,7 +96,8 @@ export class SettingsPages {
         const page = new Adw.PreferencesPage({title: group.title, icon_name, description: group.about});
         const sides = group.sides ?? [];
         const placed = new Set(sides.flatMap(([, ids]) => ids));
-        const yours = group.rows.filter(r => r.how !== 'native');
+        const [yours, elsewhere] = [[], []];
+        group.rows.filter(r => r.how !== 'native').forEach(r => (this._here(r) ? yours : elsewhere).push(r));
         const theirs = group.rows.filter(r => r.how === 'native');
         for (const [title, rows] of [
             ...sides.map(([side, ids]) => [side, yours.filter(r => ids.includes(r.id))]),
@@ -102,8 +109,14 @@ export class SettingsPages {
             rows.forEach(row => this._row(row).forEach(r => section.add(r)));
             page.add(section);
         }
+        if (elsewhere.length) {
+            const section = new Adw.PreferencesGroup({title: `Not on ${this._desktop.name}`,
+                description: 'The gestures of this program that this desktop keeps for itself or has no way to do.'});
+            elsewhere.forEach(({event}) => section.add(new Adw.ActionRow({title: esc(event)})));
+            page.add(section);
+        }
         if (theirs.length) {
-            const section = new Adw.PreferencesGroup({title: 'Already part of GNOME',
+            const section = new Adw.PreferencesGroup({title: `Already part of ${this._desktop?.name ?? 'GNOME'}`,
                 description: 'These work without this extension, so there is nothing to choose.'});
             theirs.forEach(({event, def}) =>
                 section.add(new Adw.ActionRow({title: esc(event), subtitle: esc(def)})));
@@ -112,8 +125,22 @@ export class SettingsPages {
         return page;
     }
 
+    /** Can this gesture be had on this desktop at all? */
+    _here({id, how}) {
+        const d = this._desktop;
+        return !d || how !== 'pointer' && !(id === 'G16' && !d.canMoveWindows) &&
+            !(how === 'gesture' && id !== 'A10' && d.fingersTakenBy);
+    }
+
+    /** An action's name, and what is different about it on this desktop. */
+    _named([action, name]) {
+        const d = this._desktop;
+        const but = !d ? null : !d.supports(action) ? `not on ${d.name}` : d.differs[action];
+        return [action, but ? `${name} (${but})` : name];
+    }
+
     _row({id, event, def, note, hint}) {
-        const actions = id === 'G16' ? [['off', 'Off'], ['move-window', 'Move the window']] : ACTIONS;
+        const actions = id === 'G16' ? [['off', 'Off'], ['move-window', 'Move the window']] : ACTIONS.map(a => this._named(a));
         const notes = [note, hint && `Suggested: ${NAMES.get(hint)}`].filter(Boolean).join('. ');
         const combo = new Adw.ComboRow({title: esc(event), subtitle: esc(notes),
             model: Gtk.StringList.new(actions.map(([, name]) => name)), enable_search: false});

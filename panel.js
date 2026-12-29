@@ -11,7 +11,7 @@ const BUTTONS = [
     ['view-app-grid-symbolic', 'All apps', 'app-grid'],
     ['document-edit-symbolic', 'Quick note', 'quick-note'],
     ['utilities-system-monitor-symbolic', 'System monitor', 'task-manager'],
-    ['emblem-system-symbolic', 'Settings', 'app:org.gnome.Settings.desktop'],
+    ['preferences-system-symbolic', 'Settings', 'app:org.gnome.Settings.desktop'],
     ['system-lock-screen-symbolic', 'Lock', 'lock'],
 ];
 
