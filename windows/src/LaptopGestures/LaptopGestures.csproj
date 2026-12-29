@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../App.props" />
+  <PropertyGroup>
+    <AssemblyName>LaptopGestures</AssemblyName><RootNamespace>LaptopGestures</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon><Description>Laptop Gestures</Description><Product>Laptop Gestures</Product>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <ProjectReference Include="../Adw/Adw.csproj" />
+    <ProjectReference Include="../Gestures.Core/Gestures.Core.csproj" />
+    <PackageReference Include="System.Management" Version="10.*" />
+  </ItemGroup>
+</Project>
