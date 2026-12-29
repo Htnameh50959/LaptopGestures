@@ -68,9 +68,9 @@ Act 'overview'; Shot 'task-view'; Write-Host "Task View is a $([W]::Front())"; S
 Act 'app-grid'; Shot 'start-menu'; Write-Host "Start is a $([W]::Front())"; Stop-App; [W]::keybd_event(27, 0, 0, [UIntPtr]::Zero); [W]::keybd_event(27, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
 $before = [W]::GetForegroundWindow(); Act 'switch-app'; $after = [W]::GetForegroundWindow(); Check ($before -ne $after) "changes to the previous app ($([W]::Front()))"; Stop-App
 Act 'minimize-all'; Check ([W]::IsIconic($map)) 'minimizes all windows'; Stop-App
-[W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Act 'app:charmap.exe'; Act 'key:<Alt>F4'; [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero); Check ((Get-Process charmap -ErrorAction SilentlyContinue | Measure-Object).Count -le 1) 'presses a shortcut, also with Ctrl held down'; Stop-App
+[W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); Act 'app:charmap.exe'; Stop-App; $open = (Get-Process charmap -ErrorAction SilentlyContinue | Measure-Object).Count; Act 'key:<Alt>F4'; [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero); Check ((Get-Process charmap -ErrorAction SilentlyContinue | Measure-Object).Count -eq $open - 1) "presses a shortcut, also with Ctrl held down ($open open before)"; Stop-App
 Act 'quick-note'; Check (Test-Path (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Quick Note.txt')) 'opens a quick note'; Shot 'quick-note'; Stop-App
-Act 'cmd:echo ok> "%TEMP%\gesture done.txt"'; Check (Test-Path "$env:TEMP\gesture done.txt") 'runs a command'; Stop-App
+Act 'cmd:echo ok> \"%TEMP%\gesture done.txt\"'; Check (Test-Path "$env:TEMP\gesture done.txt") 'runs a command'; Stop-App
 Act 'app:no-such-app.exe'; Shot 'no-such-app'; Stop-App
 
 # ---- updating
