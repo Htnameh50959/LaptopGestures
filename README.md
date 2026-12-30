@@ -9,7 +9,41 @@ It does the most in **GNOME 46 to 50** on Wayland. Other Linux desktops have few
 
 **On Windows 10 or 11** there is an app with the same gestures and settings: see [windows/README.md](windows/README.md).
 
-## Install
+## Setup
+
+| | Linux | Windows | Phone |
+|---|---|---|---|
+| Needs | GNOME 46 to 50; [other desktops](#other-desktops) have fewer actions | Windows 10 (2004) or 11, 64-bit, and a precision touchpad | no app of its own: [PhoneLink](https://github.com/Htnameh50959/PhoneLink)'s touchpad has these gestures |
+| Download | [.deb package](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.1/laptop-gestures_1.1.1_all.deb) | [LaptopGestures-Setup.exe](https://github.com/Htnameh50959/LaptopGestures/releases/download/windows-v1.0.0/LaptopGestures-Setup.exe) | |
+
+### Linux (Ubuntu 24.04, Mint 22, Debian 13 and newer)
+
+1. Download **[laptop-gestures_1.1.1_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.1/laptop-gestures_1.1.1_all.deb)**.
+2. Open a terminal in the folder it's in and run:
+
+   ```sh
+   sudo apt install ./laptop-gestures_1.1.1_all.deb
+   ```
+3. Log out and back in.
+4. Open **Laptop Gestures** from the app menu and choose what each gesture does.
+
+The package also lets the person at the computer read the touchpad, which edges, corners and long presses need.
+
+* **Update:** click **Update** in the app, or install the newer .deb.
+* **Remove:** `sudo apt remove laptop-gestures`
+
+### Windows
+
+1. Download **[LaptopGestures-Setup.exe](https://github.com/Htnameh50959/LaptopGestures/releases/download/windows-v1.0.0/LaptopGestures-Setup.exe)** and open it.
+2. If Windows shows "Windows protected your PC", click **More info → Run anyway**. The program has no paid signature.
+3. Open **Laptop Gestures** from the Start menu. On **General**, click **Use these** next to *Three- and four-finger gestures*. You may have to sign out and back in once.
+
+* **Update:** open a newer LaptopGestures-Setup.exe.
+* **Remove:** Windows **Settings → Apps**.
+
+[What is different on Windows](windows/README.md)
+
+## Other ways to install on Linux
 
 **One file for Windows and Linux:** [Install-LaptopGestures.cmd](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.1.1/Install-LaptopGestures.cmd) finds the newest version for the computer it runs on, checks it and installs it. In Windows double-click it. In Linux (Ubuntu, Mint, Debian, GleamOS) run `bash Install-LaptopGestures.cmd` in its folder.
 
