@@ -56,6 +56,10 @@ function Mine($name) {      # in any window of the app: a list opens in one of i
   foreach ($w in $U::RootElement.FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition ($U::ProcessIdProperty), $app.Id))) { $e = Named $w $name; if ($e) { return $e } }
 }
 function Pick($row, $action) { Press (Mine $row); Press (Mine $action) }
+function Typed($name) {     # the text box: its row has the same name
+  $box = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition ($U::NameProperty), $name), (New-Object System.Windows.Automation.PropertyCondition ($U::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Edit))
+  (AppWindow).FindFirst($T::Descendants, $box).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+}
 function Saved($id) { (Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Bindings.$id }
 function Corners { Start-Process $exe '--page 3'; Wait-For { AppWindow } | Out-Null; Start-Sleep 2 }
 Corners
@@ -65,15 +69,15 @@ Pick 'Top-right' 'Run a command...'.Replace('...', [string][char]0x2026)
 Check ($null -ne (Mine 'Save changes')) 'offers to save a change'; Shot 'unsaved'
 Press (Mine 'Save changes')
 Check ($null -eq (Saved 'T01') -and $null -ne (Mine 'Save changes')) 'does not save a command without its text'; Shot 'incomplete'
-(Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('echo hello')
+(Typed 'Command').SetValue('echo hello')
 Pick 'Bottom-left' 'Task View'
-Check ((Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'echo hello') 'keeps typed text when something else changes'
+Check ((Typed 'Command').Current.Value -eq 'echo hello') 'keeps typed text when something else changes'
 Check ($null -eq (Saved 'T01')) 'saves nothing by itself'
 Press (Mine 'Save changes'); Shot 'saved'
 Check ((Saved 'T01') -eq 'lock' -and (Saved 'T02') -eq 'cmd:echo hello' -and (Saved 'T03') -eq 'overview') 'saves the changes'
 Check ($null -eq (Mine 'Save changes')) 'and has nothing left to save'
 Stop-App; Corners
-Check ((Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'echo hello') 'has them after a restart'
+Check ((Typed 'Command').Current.Value -eq 'echo hello') 'has them after a restart'
 Pick 'Top-left' 'Task View'; Press (Mine 'Discard'); Check ((Saved 'T01') -eq 'lock' -and $null -eq (Mine 'Discard')) 'takes a change back'
 Pick 'Top-left' 'Task View'; Press (Mine 'Close'); Shot 'closing'
 Check ($null -ne (Mine 'Cancel')) 'asks before closing with a change unsaved'
