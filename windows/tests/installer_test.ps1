@@ -82,7 +82,7 @@ Pick 'Top-left' 'Task View'; Press (Mine 'Discard'); Check ((Saved 'T01') -eq 'l
 Pick 'Top-left' 'Task View'; Press (Mine 'Close'); Shot 'closing'
 Check ($null -ne (Mine 'Cancel')) 'asks before closing with a change unsaved'
 Press (Mine 'Cancel'); Check ($null -ne (Mine 'Save changes') -and (Saved 'T01') -eq 'lock') 'stays open when told so'
-Press (Mine 'Close'); $both = (AppWindow).FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition ($U::NameProperty), 'Discard'))      # the bar's and the question's
+Press (Mine 'Close'); $both = @((AppWindow).FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition ($U::NameProperty), 'Discard')) | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })      # the bar's and the question's
 Press $both[$both.Count - 1]; Start-Sleep 1
 Check ($null -eq (AppWindow) -and (Saved 'T01') -eq 'lock' -and $null -ne (Get-Process LaptopGestures)) 'closes without the change, and keeps running'
 Stop-App
