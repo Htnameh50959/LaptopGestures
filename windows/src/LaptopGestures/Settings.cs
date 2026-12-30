@@ -31,11 +31,11 @@ public sealed class Settings
         return s;
     }
 
-    public void Save()
+    /// <summary>False when the file couldn't be written; the gestures have the changes anyway.</summary>
+    public bool Save()
     {
-        AppHost.Try("save the settings", () => { File.WriteAllText(FilePath + ".new", JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); File.Move(FilePath + ".new", FilePath, true); });
+        bool written = AppHost.Try("save the settings", () => { File.WriteAllText(FilePath + ".new", JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); File.Move(FilePath + ".new", FilePath, true); });
         Changed?.Invoke();
+        return written;
     }
-
-    public void Reset() { Bindings = []; EdgeSize = 7; SwipeDistance = 40; CornerDelay = 250; Save(); }
 }

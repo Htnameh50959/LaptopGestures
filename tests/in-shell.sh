@@ -16,7 +16,7 @@ fi
 gnome-shell --headless --unsafe-mode --no-x11 --wayland-display lg-test \
     --virtual-monitor 1920x1080 >"$BASE/shell.log" 2>&1 &
 SHELL_PID=$!
-gjs -m tests/drive.js
+gjs -m "$DRIVE"
 CODE=$?
 echo "--- problems in the log"
 grep -nE 'JS ERROR|Laptop Gestures|laptop-gestures|TypeError|CRITICAL' -B${BEFORE:-0} -A6 "$BASE/shell.log" | head -${LINES_SHOWN:-60}

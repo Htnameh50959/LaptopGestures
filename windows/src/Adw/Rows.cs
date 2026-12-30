@@ -166,36 +166,34 @@ public sealed class ComboRow : Row
     }
 }
 
-/// <summary>A line of text. The tick (or Enter) saves it, once it was changed.</summary>
+/// <summary>A line of text. Every change is told at once; Enter says it's finished.</summary>
 public sealed class EntryRow : Row
 {
     readonly TextBox _text = new TextBox { FontSize = Look.Size, VerticalAlignment = VerticalAlignment.Center }.Styled("text");
-    readonly TextBlock _big, _small; readonly Button _apply; readonly Icon _pen = new("document-edit") { Margin = new Thickness(9) };
-    readonly Action<string> _set; string _saved;
+    readonly TextBlock _big, _small; readonly Icon _pen = new("document-edit") { Margin = new Thickness(9) };
+    string _known;
 
-    public EntryRow(string title, string value, Action<string> apply) : base(title)
+    public EntryRow(string title, string value, Action<string> typed, Action enter) : base(title)
     {
-        _set = apply; _saved = value; Activatable = true; IsTabStop = false; Cursor = Cursors.IBeam;
+        _known = value; Activatable = true; IsTabStop = false; Cursor = Cursors.IBeam;
         _big = Look.Text(title, dim: true); _big.TextWrapping = TextWrapping.NoWrap; _big.TextTrimming = TextTrimming.CharacterEllipsis; _big.VerticalAlignment = VerticalAlignment.Center; _big.IsHitTestVisible = false;
         _small = Look.Text(title, Look.Smaller, dim: true); _small.IsHitTestVisible = false;
-        _apply = new Button { Content = new Icon("adw-entry-apply"), ToolTip = "Apply", Focusable = false, Cursor = Cursors.Arrow }.Styled("apply"); AutomationProperties.SetName(_apply, $"Apply: {title}");
-        _apply.Click += (_, _) => Save(); _apply.MouseLeftButtonUp += (_, e) => e.Handled = true;
         AutomationProperties.SetName(_text, title);
-        _text.TextChanged += (_, _) => Now(); _text.GotKeyboardFocus += (_, _) => { Editing = true; Now(); }; _text.LostKeyboardFocus += (_, _) => { Editing = false; Now(); };
-        _text.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Save(); } };
-        foreach (var x in new FrameworkElement[] { _pen, _apply }) { DockPanel.SetDock(x, Dock.Right); Line.Children.Add(x); }
+        _text.TextChanged += (_, _) => { Now(); if (_text.Text != _known) typed(_known = _text.Text); };
+        _text.GotKeyboardFocus += (_, _) => { Editing = true; Now(); }; _text.LostKeyboardFocus += (_, _) => { Editing = false; Now(); };
+        _text.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; enter(); } };
+        DockPanel.SetDock(_pen, Dock.Right); Line.Children.Add(_pen);
         Line.Children.Add(new Grid { Children = { _big, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _small, _text } } } });
         _text.Text = value; Now();
     }
     /// <summary>Setting it doesn't call back.</summary>
-    public string Value { get => _saved; set { _saved = value; _text.Text = value; Now(); } }
+    public string Value { get => _text.Text; set { if (_text.Text == value) return; _known = value; _text.Text = value; Now(); } }
     void Now()
     {
-        bool open = Editing || _text.Text.Length > 0, changed = _text.Text != _saved;
+        bool open = Editing || _text.Text.Length > 0;
         _big.Visibility = open ? Visibility.Collapsed : Visibility.Visible; _small.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        _apply.Visibility = changed ? Visibility.Visible : Visibility.Collapsed; _pen.Visibility = changed || Editing ? Visibility.Collapsed : Visibility.Visible;
+        _pen.Visibility = Editing ? Visibility.Collapsed : Visibility.Visible;
     }
-    void Save() { if (_text.Text == _saved) return; _saved = _text.Text = _text.Text.Trim(); Now(); _set(_saved); }
     public override void Activate() { _text.Focus(); _text.CaretIndex = _text.Text.Length; }
 }
 

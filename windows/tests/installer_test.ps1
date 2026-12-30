@@ -48,6 +48,41 @@ Set-ItemProperty $themes AppsUseLightTheme 0 -Type DWord
 foreach ($i in 0, 1) { Start-Process $exe "--page $i"; Wait-For { AppWindow } | Out-Null; Start-Sleep 2; Shot "dark-$i"; Stop-App }
 Set-ItemProperty $themes AppsUseLightTheme 1 -Type DWord
 
+# ---- changing something: it counts after "Save changes", not before
+$U = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
+function Press($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700 }
+function Mine($name) {      # in any window of the app: a list opens in one of its own, which comes first
+  $app = Get-Process LaptopGestures | Select-Object -First 1
+  foreach ($w in $U::RootElement.FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition ($U::ProcessIdProperty), $app.Id))) { $e = Named $w $name; if ($e) { return $e } }
+}
+function Pick($row, $action) { Press (Mine $row); Press (Mine $action) }
+function Saved($id) { (Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Bindings.$id }
+function Corners { Start-Process $exe '--page 3'; Wait-For { AppWindow } | Out-Null; Start-Sleep 2 }
+Corners
+Check ($null -eq (Mine 'Save changes')) 'has nothing to save at first'
+Pick 'Top-left' 'Lock screen'
+Pick 'Top-right' 'Run a command...'.Replace('...', [string][char]0x2026)
+Check ($null -ne (Mine 'Save changes')) 'offers to save a change'; Shot 'unsaved'
+Press (Mine 'Save changes')
+Check ($null -eq (Saved 'T01') -and $null -ne (Mine 'Save changes')) 'does not save a command without its text'; Shot 'incomplete'
+(Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('echo hello')
+Pick 'Bottom-left' 'Task View'
+Check ((Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'echo hello') 'keeps typed text when something else changes'
+Check ($null -eq (Saved 'T01')) 'saves nothing by itself'
+Press (Mine 'Save changes'); Shot 'saved'
+Check ((Saved 'T01') -eq 'lock' -and (Saved 'T02') -eq 'cmd:echo hello' -and (Saved 'T03') -eq 'overview') 'saves the changes'
+Check ($null -eq (Mine 'Save changes')) 'and has nothing left to save'
+Stop-App; Corners
+Check ((Mine 'Command').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'echo hello') 'has them after a restart'
+Pick 'Top-left' 'Task View'; Press (Mine 'Discard'); Check ((Saved 'T01') -eq 'lock' -and $null -eq (Mine 'Discard')) 'takes a change back'
+Pick 'Top-left' 'Task View'; Press (Mine 'Close'); Shot 'closing'
+Check ($null -ne (Mine 'Cancel')) 'asks before closing with a change unsaved'
+Press (Mine 'Cancel'); Check ($null -ne (Mine 'Save changes') -and (Saved 'T01') -eq 'lock') 'stays open when told so'
+Press (Mine 'Close'); $both = (AppWindow).FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition ($U::NameProperty), 'Discard'))      # the bar's and the question's
+Press $both[$both.Count - 1]; Start-Sleep 1
+Check ($null -eq (AppWindow) -and (Saved 'T01') -eq 'lock' -and $null -ne (Get-Process LaptopGestures)) 'closes without the change, and keeps running'
+Stop-App
+
 # ---- the actions, on a real desktop
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;

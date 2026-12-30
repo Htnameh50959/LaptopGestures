@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs the extension in a hidden GNOME Shell with its own settings and files.
+# Runs the extension in a hidden GNOME Shell with its own settings and files.   tests/shell-test.sh [SCRIPT]
 set -uo pipefail
 cd "$(dirname "$0")/.."
+export DRIVE="${1:-tests/drive.js}"
 BASE="$(mktemp -d "${TMPDIR:-/tmp}/laptop-gestures.XXXXXX")"
 trap 'kill $SYSTEM_BUS 2>/dev/null; rm -rf "$BASE"' EXIT
 mkdir -p "$BASE"/{home/Documents,run,config,data,cache}; chmod 700 "$BASE/run"

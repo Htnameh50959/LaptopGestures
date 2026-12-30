@@ -2,9 +2,10 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
-import {ACTIONS, GROUPS} from './catalog.js';
+import {ACTIONS, GROUPS, actionFor} from './catalog.js';
 
 const ICONS = ['audio-volume-high-symbolic', 'input-touchpad-symbolic', 'input-touchpad-symbolic', 'input-touchpad-symbolic',
     'input-mouse-symbolic', 'find-location-symbolic', 'preferences-other-symbolic'];
@@ -13,23 +14,138 @@ const HINTS = {
     'app:': 'App ID, such as org.gnome.Calculator.desktop',
     'cmd:': 'Command',
 };
+const NEEDS = {'key:': 'shortcut', 'app:': 'app', 'cmd:': 'command'};
 const NAMES = new Map(ACTIONS);
 
 export class SettingsPages {
+    // settings: only for these pages. What is changed here waits in it until save().
     // desktop: from desktops.js, when it isn't GNOME
     constructor(settings, dir, desktop = null) {
+        settings.delay();
         this._settings = settings;
+        this._entries = new Map();      // event ID → its page and line of text
+        this._numbers = [];
         this.dir = dir;
         this._desktop = desktop;
     }
 
-    // first, last: groups the app adds to the General page
-    addTo(window, {first = [], last = []} = {}) {
-        window._settings = this._settings;
+    // first, last: functions for the groups the app adds to the General page. They're called once
+    // closing the window can be refused: what they do when it closes must come after that.
+    addTo(window, {first = () => [], last = () => []} = {}) {
+        window._pages = this;           // keep alive with the window
+        this._window = window;
+        window.connect('close-request', () => {
+            this._numbers.forEach(row => row.update());         // one that's still being typed
+            if (!this._settings.has_unapplied)
+                return false;
+            this.leave(() => window.close());
+            return true;
+        });
         window.set_default_size(760, 720);
         window.search_enabled = true;
-        window.add(this._general(first, last));
+        window.add(this._general(first(), last()));
         GROUPS.forEach((group, i) => window.add(this._page(group, ICONS[i])));
+        this._addSaveBar();
+    }
+
+    /** "Save changes", at the bottom of every page while something is changed. */
+    _addSaveBar() {
+        const bar = new Gtk.CenterBox({css_classes: ['toolbar'],
+            start_widget: new Gtk.Label({label: 'You have unsaved changes', margin_start: 6})});
+        const buttons = new Gtk.Box({spacing: 6});
+        const discard = new Gtk.Button({label: 'Discard'});
+        discard.connect('clicked', () => this.discard());
+        const save = new Gtk.Button({label: 'Save changes', css_classes: ['suggested-action']});
+        save.connect('clicked', () => this.save());
+        buttons.append(discard);
+        buttons.append(save);
+        bar.end_widget = buttons;
+        const content = this._window.content;
+        this._window.content = null;
+        const view = new Adw.ToolbarView({content, bottom_bar_style: Adw.ToolbarStyle.RAISED});
+        view.add_bottom_bar(bar);
+        this._settings.bind_property('has-unapplied', view, 'reveal-bottom-bars', GObject.BindingFlags.SYNC_CREATE);
+        this._window.content = view;
+    }
+
+    /** Gives the changes to the gestures. False when something still has to be typed. */
+    save() {
+        this._numbers.forEach(row => row.update());
+        const all = this._settings.get_value('bindings').deepUnpack();
+        for (const [id, value] of Object.entries(all)) {
+            const kind = Object.keys(HINTS).find(k => value.startsWith(k));
+            if (!kind)
+                continue;
+            const text = value.slice(kind.length).trim();
+            const row = this._entries.get(id);
+            if (!text && row) {
+                this._window.search_enabled = false;        // ends a search, which would hide the page
+                this._window.search_enabled = true;
+                this._window.visible_page = row.page;
+                row.entry.grab_focus();
+                this._toast(`Not saved: “${row.event}” still needs its ${NEEDS[kind]}`);
+                return false;
+            }
+            this._put(all, id, kind + text);
+        }
+        this._settings.set_value('bindings', new GLib.Variant('a{ss}', all));
+        this._settings.apply();
+        Gio.Settings.sync();            // written before the window can close
+        this._toast('Changes saved');
+        return true;
+    }
+
+    discard() {
+        this._settings.revert();
+    }
+
+    /** Runs then() once nothing is unsaved, or the user doesn't want it saved. */
+    leave(then) {
+        if (!this._settings.has_unapplied) {
+            then();
+            return;
+        }
+        if (this._asking)
+            return;
+        this._asking = true;
+        const ask = new Adw.AlertDialog({heading: 'Save changes?',
+            body: 'Changes you don’t save are lost.'});
+        ask.add_response('cancel', 'Cancel');
+        ask.add_response('discard', 'Discard');
+        ask.add_response('save', 'Save changes');
+        ask.set_response_appearance('discard', Adw.ResponseAppearance.DESTRUCTIVE);
+        ask.set_response_appearance('save', Adw.ResponseAppearance.SUGGESTED);
+        ask.set_default_response('save');
+        let answer = 'cancel';
+        ask.connect('response', (_d, response) => (answer = response));
+        // Once the question is gone: until then the window can't be closed
+        ask.connect('closed', () => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._asking = false;
+            if (answer === 'discard')
+                this.discard();
+            if (answer === 'discard' || answer === 'save' && this.save())
+                then();
+            return GLib.SOURCE_REMOVE;
+        }));
+        ask.present(this._window);
+    }
+
+    _toast(title) {
+        this._shown?.dismiss();
+        this._shown = new Adw.Toast({title, use_markup: false, timeout: 4});
+        this._shown.connect('dismissed', toast => {
+            if (this._shown === toast)
+                this._shown = null;
+        });
+        this._window.add_toast(this._shown);
+    }
+
+    /** Only what differs from the default is kept. */
+    _put(all, id, value) {
+        if (value === actionFor(id))
+            delete all[id];
+        else
+            all[id] = value;
     }
 
     _general(first, last) {
@@ -77,6 +193,7 @@ export class SettingsPages {
             const row = new Adw.SpinRow({title, subtitle,
                 adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, page_increment: step * 2})});
             this._settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+            this._numbers.push(row);
             tuning.add(row);
         }
         page.add(tuning);
@@ -106,7 +223,7 @@ export class SettingsPages {
             if (!rows.length)
                 continue;
             const section = new Adw.PreferencesGroup({title});
-            rows.forEach(row => this._row(row).forEach(r => section.add(r)));
+            rows.forEach(row => this._row(row, page).forEach(r => section.add(r)));
             page.add(section);
         }
         if (elsewhere.length) {
@@ -139,20 +256,18 @@ export class SettingsPages {
         return [action, but ? `${name} (${but})` : name];
     }
 
-    _row({id, event, def, note, hint}) {
+    _row({id, event, def, note, hint}, page) {
         const actions = id === 'G16' ? [['off', 'Off'], ['move-window', 'Move the window']] : ACTIONS.map(a => this._named(a));
         const notes = [note, hint && `Suggested: ${NAMES.get(hint)}`].filter(Boolean).join('. ');
         const combo = new Adw.ComboRow({title: esc(event), subtitle: esc(notes),
             model: Gtk.StringList.new(actions.map(([, name]) => name)), enable_search: false});
-        const entry = new Adw.EntryRow({show_apply_button: true});
+        const entry = new Adw.EntryRow();
+        this._entries.set(id, {page, entry, event});
         let busy = false;
 
-        const save = value => {
+        const change = value => {
             const all = this._settings.get_value('bindings').deepUnpack();
-            if (value === def)
-                delete all[id];
-            else
-                all[id] = value;
+            this._put(all, id, value);
             this._settings.set_value('bindings', new GLib.Variant('a{ss}', all));
         };
         const show = () => {
@@ -163,7 +278,9 @@ export class SettingsPages {
             entry.visible = !!kind;
             if (kind) {
                 entry.title = esc(HINTS[kind]);
-                entry.text = value.slice(kind.length);
+                const text = value.slice(kind.length);
+                if (entry.text !== text)            // or the cursor would jump while typing
+                    entry.text = text;
             }
             busy = false;
         };
@@ -171,20 +288,15 @@ export class SettingsPages {
             if (busy)
                 return;
             const [name] = actions[combo.selected];
-            if (!HINTS[name]) {
-                save(name);
-                return;
-            }
-            // Wait for the text before saving: an empty shortcut does nothing
-            entry.title = esc(HINTS[name]);
-            entry.text = def.startsWith(name) ? def.slice(name.length) : '';
-            entry.visible = true;
-            entry.grab_focus();
+            change(HINTS[name] && def.startsWith(name) ? def : name);
+            if (HINTS[name])
+                entry.grab_focus();
         });
-        entry.connect('apply', () => {
-            const text = entry.text.trim();
-            save(text ? actions[combo.selected][0] + text : 'off');
+        entry.connect('changed', () => {
+            if (!busy)
+                change(actions[combo.selected][0] + entry.text);
         });
+        entry.connect('entry-activated', () => this.save());
         this._settings.connect('changed::bindings', show);
         show();
         return [combo, entry];

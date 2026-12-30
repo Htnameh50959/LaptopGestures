@@ -95,7 +95,7 @@ function uninstall(window) {
             window.sensitive = true;
             const end = new Adw.AlertDialog({heading, body});
             end.add_response('ok', quit ? 'Close' : 'OK');
-            end.connect('response', () => quit && window.close());
+            end.connect('response', () => quit && window.destroy());
             end.present(window);
         };
         try {
@@ -201,12 +201,12 @@ function onOffDesktop(window, desktop, settings) {
     return group;
 }
 
-function updates(window) {
-    const row = updateRow(window, HERE, 'Htnameh50959/LaptopGestures', 'laptop-gestures', () => {
+function updates(window, pages) {
+    const row = updateRow(window, HERE, 'Htnameh50959/LaptopGestures', 'laptop-gestures', () => pages.leave(() => {
         // The new version's own app
         Gio.Subprocess.new(['sh', '-c', 'sleep 1; exec laptop-gestures'], Gio.SubprocessFlags.NONE);
-        window.close();
-    });
+        window.destroy();
+    }));
     if (!row)
         return [];
     const group = new Adw.PreferencesGroup({title: 'Updates'});
@@ -228,13 +228,15 @@ app.connect('activate', () => {
     let window = app.active_window;
     if (!window) {
         window = new Adw.PreferencesWindow({application: app, title: 'Laptop Gestures', icon_name: APP_ID});
-        const settings = gestureSettings();
+        const settings = window._settings = gestureSettings();
         askShell(info => {
             // GNOME Shell answers; anything else is a desktop of its own
             const desktop = info ? null : desktopHere();
-            new SettingsPages(settings, HERE, desktop).addTo(window, {
-                first: [desktop ? onOffDesktop(window, desktop, settings) : onOff(window)],
-                last: [...updates(window), removal(window)],
+            // On and off work at once; the pages' own settings wait for "Save changes"
+            const pages = new SettingsPages(gestureSettings(), HERE, desktop);
+            pages.addTo(window, {
+                first: () => [desktop ? onOffDesktop(window, desktop, settings) : onOff(window)],
+                last: () => [...updates(window, pages), removal(window)],
             });
         });
     }

@@ -10,6 +10,8 @@ The same touchpad gestures, actions and settings as the GNOME extension, as a Wi
 3. Open **Laptop Gestures** from the Start menu. On the **General** page, click **Use these** next to *Three- and four-finger
    gestures*. Windows uses those gestures itself until then. You may have to sign out and back in once.
 
+What you change counts once you click **Save changes** at the bottom of the window.
+
 Closing the window leaves the gestures working; the icon next to the clock opens it again or quits. To remove the app, use
 *Settings > Apps*. That also gives Windows its own gestures back.
 

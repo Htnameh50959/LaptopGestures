@@ -28,7 +28,7 @@ public class PreferencesWindow : Window
     readonly List<Page> _pages = [];
     readonly Grid _body = new(), _title = new(), _root = new();
     readonly UniformGrid _wide = new() { Rows = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, _narrow = new() { Rows = 1, HorizontalAlignment = HorizontalAlignment.Center };
-    readonly Border _bottom; readonly TextBlock _name;
+    readonly Border _bottom, _foot; readonly TextBlock _name;
     readonly Border _undershoot = new() { Height = 4, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     readonly ToggleButton _find; readonly TextBox _query; readonly Border _searchBox; readonly ScrollViewer _results; readonly StackPanel _found = new();
     int _at = -1;
@@ -64,7 +64,8 @@ public class PreferencesWindow : Window
         _bottom = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = _narrow, Padding = new Thickness(6), Visibility = Visibility.Collapsed }.Fill("window"); _bottom.SetResourceReference(Border.BorderBrushProperty, "adw.header.shade");
         _undershoot.SetResourceReference(Border.BorderBrushProperty, "adw.header.shade"); _undershoot.BorderThickness = new Thickness(0, 1, 0, 0);
 
-        var all = new DockPanel(); DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(_bottom, Dock.Bottom); all.Children.Add(head); all.Children.Add(_bottom); all.Children.Add(new Grid { Children = { _body, _undershoot } });
+        _foot = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 6, 6, 6), Visibility = Visibility.Collapsed }.Fill("window"); _foot.SetResourceReference(Border.BorderBrushProperty, "adw.header.shade");
+        var all = new DockPanel(); DockPanel.SetDock(_foot, Dock.Bottom); DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(_bottom, Dock.Bottom); all.Children.Add(head); all.Children.Add(_foot); all.Children.Add(_bottom); all.Children.Add(new Grid { Children = { _body, _undershoot } });
         _body.Children.Add(_results);
         _root.Children.Add(all); Content = _root;
         foreach (var p in pages) AddPage(p);
@@ -75,7 +76,7 @@ public class PreferencesWindow : Window
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { Searching(true); e.Handled = true; }
             else if (e.Key == Key.Escape && _find.IsChecked == true) { Searching(false); e.Handled = true; }
         };
-        PreviewTextInput += (_, e) => { if (_find.IsChecked != true && _root.Children.Count == 1 && Keyboard.FocusedElement is not TextBox && !string.IsNullOrWhiteSpace(e.Text) && !char.IsControl(e.Text[0])) { Searching(true); _query.Text = e.Text; _query.CaretIndex = e.Text.Length; e.Handled = true; } };
+        PreviewTextInput += (_, e) => { if (_find.IsChecked != true && !Asking && Keyboard.FocusedElement is not TextBox && !string.IsNullOrWhiteSpace(e.Text) && !char.IsControl(e.Text[0])) { Searching(true); _query.Text = e.Text; _query.CaretIndex = e.Text.Length; e.Handled = true; } };
         Fit();
     }
 
@@ -92,6 +93,9 @@ public class PreferencesWindow : Window
         _wide.Children.Add(Tab("wide", new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 2, 12, 2), Children = { new Icon(p.Icon) { Margin = new Thickness(0, 0, 6, 0) }, words } }));
         _narrow.Children.Add(Tab("narrow", new StackPanel { MinWidth = 80, Margin = new Thickness(3, 4, 3, 2), Children = { new Icon(p.Icon), new TextBlock { Text = p.Title, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) } } }));
     }
+
+    /// <summary>A bar at the bottom of the window, under every page; null: none.</summary>
+    protected UIElement? Foot { get => _foot.Child; set { _foot.Child = value; _foot.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible; } }
 
     /// <summary>The page on view.</summary>
     public int Visible
@@ -145,24 +149,30 @@ public class PreferencesWindow : Window
         foreach (var t in new[] { none, hint }) { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 12, 0, 0); }
         _found.Children.Add(new StackPanel { Margin = new Thickness(0, 60, 0, 0), Children = { new Icon("edit-find", 128) { Opacity = .55, Margin = new Thickness(0, 0, 0, 24) }, none, hint } });
     }
-    void Show(Page p, Row r)
+    protected void Show(Page p, Row r)
     {
         Searching(false); Visible = _pages.IndexOf(p);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { r.BringIntoView(); r.Focus(); });
     }
 
     // ------------------------------------------------------------ questions --
-    /// <summary>A question over the window. The dangerous answer is red; Escape is "no".</summary>
-    public void Ask(string heading, string body, string no, string yes, bool dangerous, Action agreed)
+    /// <summary>A question over the window. The first answer is "no", and what Escape does; Kind is "destructive", "accent" or "".</summary>
+    public void Ask(string heading, string body, params (string Text, string Kind, Action Run)[] answers)
     {
+        if (Asking) return;
         var over = Hit(new Grid { Opacity = 0 });
         void Gone() { var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150)); a.Completed += (_, _) => _root.Children.Remove(over); over.IsHitTestVisible = false; over.BeginAnimation(OpacityProperty, a); }
         var h = Look.Text(heading, 20, true); h.FontWeight = FontWeights.ExtraBold; var b = Look.Text(body); b.Margin = new Thickness(0, 10, 0, 0); h.TextAlignment = b.TextAlignment = TextAlignment.Center;
-        Button Answer(string text, Action run) { var x = new Button { Content = text }.Styled("response"); x.Click += (_, _) => { Gone(); run(); }; return x; }
-        var n = Answer(no, () => { }); n.IsCancel = true; var y = Answer(yes, agreed); y.SetResourceReference(ForegroundProperty, dangerous ? "adw.destructive.text" : "adw.accent.text");
-        var two = new Grid(); two.ColumnDefinitions.Add(new ColumnDefinition()); two.ColumnDefinitions.Add(new ColumnDefinition()); two.Children.Add(n);
-        var right = new Border { BorderThickness = new Thickness(1, 0, 0, 0), Child = y }; right.SetResourceReference(Border.BorderBrushProperty, "adw.fg15"); Grid.SetColumn(right, 1); two.Children.Add(right);
-        var foot = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = two }; foot.SetResourceReference(Border.BorderBrushProperty, "adw.fg15"); DockPanel.SetDock(foot, Dock.Bottom);
+        var row = new Grid(); Button? no = null;
+        foreach (var (text, kind, run) in answers)
+        {
+            var x = new Button { Content = text }.Styled("response"); x.Click += (_, _) => { Gone(); run(); };
+            if (kind.Length > 0) x.SetResourceReference(ForegroundProperty, $"adw.{kind}.text");
+            if (no == null) { no = x; x.IsCancel = true; }
+            var cell = new Border { BorderThickness = new Thickness(row.Children.Count > 0 ? 1 : 0, 0, 0, 0), Child = x }; cell.SetResourceReference(Border.BorderBrushProperty, "adw.fg15");
+            Grid.SetColumn(cell, row.Children.Count); row.ColumnDefinitions.Add(new ColumnDefinition()); row.Children.Add(cell);
+        }
+        var foot = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = row }; foot.SetResourceReference(Border.BorderBrushProperty, "adw.fg15"); DockPanel.SetDock(foot, Dock.Bottom);
         var sheet = new DockPanel { Children = { foot, new StackPanel { Margin = new Thickness(30, 24, 30, 24), Children = { h, b } } } };
         var back = new Border { CornerRadius = new CornerRadius(13), Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 2, Direction = 270, Opacity = .25 } }.Fill("dialog");
         var box = new Grid { Width = 346, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { back, sheet } };
@@ -170,6 +180,7 @@ public class PreferencesWindow : Window
         AutomationProperties.SetName(box, heading); KeyboardNavigation.SetTabNavigation(box, KeyboardNavigationMode.Cycle);
         over.Children.Add(new Border().Fill("dim")); over.Children.Add(box); _root.Children.Add(over);
         over.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)));
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => n.Focus());
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => no?.Focus());
     }
+    protected bool Asking => _root.Children.Count > 1;
 }

@@ -64,5 +64,9 @@ public partial class App : Application
         _window.Activate();
     }
 
-    void Quit() { _tray?.Dispose(); _pad?.Dispose(); Shutdown(); }
+    void Quit()
+    {
+        if (_window is { Unsaved: true } w) { Open(); w.Leave(End); } else End();
+    }
+    void End() { _tray?.Dispose(); _pad?.Dispose(); Shutdown(); }
 }

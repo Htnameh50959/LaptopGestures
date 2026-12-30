@@ -4,7 +4,7 @@
 # The files go in unchanged, but for the version in metadata.json.
 set -euo pipefail
 umask 022
-VERSION=1.1.1
+VERSION=1.2.0
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(dirname "$HERE")"
 OUT="${1:-$SRC/dist}"; mkdir -p "$OUT"

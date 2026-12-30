@@ -27,8 +27,8 @@
   <Style x:Key="adw.pill" TargetType="ButtonBase" BasedOn="{StaticResource adw.button}"><Setter Property="Padding" Value="32,10"/><Setter Property="a:Look.Radius" Value="999"/><Setter Property="HorizontalAlignment" Value="Center"/></Style>
   <Style x:Key="adw.pill.destructive" TargetType="ButtonBase" BasedOn="{StaticResource adw.pill}"><Setter Property="Background" Value="{DynamicResource adw.destructive}"/><Setter Property="Foreground" Value="White"/></Style>
   <Style x:Key="adw.pill.suggested" TargetType="ButtonBase" BasedOn="{StaticResource adw.pill}"><Setter Property="Background" Value="{DynamicResource adw.accent}"/><Setter Property="Foreground" Value="White"/></Style>
+  <Style x:Key="adw.button.suggested" TargetType="ButtonBase" BasedOn="{StaticResource adw.button}"><Setter Property="Background" Value="{DynamicResource adw.accent}"/><Setter Property="Foreground" Value="White"/></Style>
   <Style x:Key="adw.round" TargetType="ButtonBase" BasedOn="{StaticResource adw.button}"><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="MinHeight" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="a:Look.Radius" Value="999"/></Style>
-  <Style x:Key="adw.apply" TargetType="ButtonBase" BasedOn="{StaticResource adw.round}"><Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="Background" Value="{DynamicResource adw.accent}"/><Setter Property="Foreground" Value="White"/></Style>
   <!-- the window's own buttons: a small disc in a larger place to click -->
   <Style x:Key="adw.caption" TargetType="ButtonBase">
     <Setter Property="Foreground" Value="{DynamicResource adw.fg}"/><Setter Property="Focusable" Value="False"/><Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/>

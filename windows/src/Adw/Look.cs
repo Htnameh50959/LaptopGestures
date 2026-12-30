@@ -54,7 +54,7 @@ public static class Look
 
     internal static T Ink<T>(this T e, string key) where T : FrameworkElement { e.SetResourceReference(TextElement.ForegroundProperty, "adw." + key); return e; }
     internal static T Fill<T>(this T e, string key) where T : FrameworkElement { e.SetResourceReference(e is Border ? Border.BackgroundProperty : e is Panel ? Panel.BackgroundProperty : Control.BackgroundProperty, "adw." + key); return e; }
-    internal static T Styled<T>(this T e, string key) where T : FrameworkElement { e.SetResourceReference(FrameworkElement.StyleProperty, "adw." + key); return e; }
+    public static T Styled<T>(this T e, string key) where T : FrameworkElement { e.SetResourceReference(FrameworkElement.StyleProperty, "adw." + key); return e; }
     internal static TextBlock Text(string t, double size = Size, bool bold = false, bool dim = false) => new() { Text = t, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Opacity = dim ? .55 : 1, TextWrapping = TextWrapping.Wrap };
 }
 
