@@ -14,15 +14,15 @@ It does the most in **GNOME 46 to 50** on Wayland. Other Linux desktops have few
 | | Linux | Windows | Phone |
 |---|---|---|---|
 | Needs | GNOME 46 to 50; [other desktops](#other-desktops) have fewer actions | Windows 10 (2004) or 11, 64-bit, and a precision touchpad | no app of its own: [PhoneLink](https://github.com/Htnameh50959/PhoneLink)'s touchpad has these gestures |
-| Download | [.deb package](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.0/laptop-gestures_1.2.0_all.deb) | [LaptopGestures-Setup.exe](https://github.com/Htnameh50959/LaptopGestures/releases/download/windows-v1.1.0/LaptopGestures-Setup.exe) | |
+| Download | [.deb package](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.1/laptop-gestures_1.2.1_all.deb) | [LaptopGestures-Setup.exe](https://github.com/Htnameh50959/LaptopGestures/releases/download/windows-v1.1.0/LaptopGestures-Setup.exe) | |
 
 ### Linux (Ubuntu 24.04, Mint 22, Debian 13 and newer)
 
-1. Download **[laptop-gestures_1.2.0_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.0/laptop-gestures_1.2.0_all.deb)**.
+1. Download **[laptop-gestures_1.2.1_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.1/laptop-gestures_1.2.1_all.deb)**.
 2. Open a terminal in the folder it's in and run:
 
    ```sh
-   sudo apt install ./laptop-gestures_1.2.0_all.deb
+   sudo apt install ./laptop-gestures_1.2.1_all.deb
    ```
 3. Log out and back in.
 4. Open **Laptop Gestures** from the app menu and choose what each gesture does.
@@ -45,7 +45,7 @@ The package also lets the person at the computer read the touchpad, which edges,
 
 ## Other ways to install on Linux
 
-**One file for Windows and Linux:** [Install-LaptopGestures.cmd](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.0/Install-LaptopGestures.cmd) finds the newest version for the computer it runs on, checks it and installs it. In Windows double-click it. In Linux (Ubuntu, Mint, Debian, GleamOS) run `bash Install-LaptopGestures.cmd` in its folder.
+**One file for Windows and Linux:** [Install-LaptopGestures.cmd](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.1/Install-LaptopGestures.cmd) finds the newest version for the computer it runs on, checks it and installs it. In Windows double-click it. In Linux (Ubuntu, Mint, Debian, GleamOS) run `bash Install-LaptopGestures.cmd` in its folder.
 
 ```bash
 ./install.sh
@@ -74,11 +74,11 @@ gnome-extensions disable touchpad-gestures@alpha.com
 
 ### As a .deb package (Ubuntu 24.04, Mint 22, Debian 13 and newer)
 
-**[⬇ Download laptop-gestures_1.2.0_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.0/laptop-gestures_1.2.0_all.deb)**, then `sudo apt install ./laptop-gestures_1.2.0_all.deb` in the folder it's in. Or build it yourself:
+**[⬇ Download laptop-gestures_1.2.1_all.deb](https://github.com/Htnameh50959/LaptopGestures/releases/download/linux-v1.2.1/laptop-gestures_1.2.1_all.deb)**, then `sudo apt install ./laptop-gestures_1.2.1_all.deb` in the folder it's in. Or build it yourself:
 
 ```sh
-packaging/build-deb.sh          # makes dist/laptop-gestures_1.2.0_all.deb
-sudo apt install ./dist/laptop-gestures_1.2.0_all.deb
+packaging/build-deb.sh          # makes dist/laptop-gestures_1.2.1_all.deb
+sudo apt install ./dist/laptop-gestures_1.2.1_all.deb
 ```
 
 Then log out and back in. The package includes the touchpad access of `setup-touchpad.sh`, and adds the **Laptop Gestures** app to the app menu: on/off, every setting, updates and uninstall. The app asks GitHub for a newer version once a day, when you open it, and installs it when you click Update.
